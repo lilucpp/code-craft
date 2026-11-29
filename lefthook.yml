@@ -14,7 +14,15 @@ pre-commit:
 
     ast-grep:
       glob: "*.{c,cc,cpp,cxx,h,hpp,hh,hxx}"
-      exclude: "(^|/)(third_party|vendor|external|build|cmake-build|_deps)/|\\.(pb|capnp)\\."
+      exclude:
+        - "third_party/**"
+        - "vendor/**"
+        - "external/**"
+        - "build/**"
+        - "cmake-build*/**"
+        - "_deps/**"
+        - "*.pb.*"
+        - "*.capnp.*"
       run: ast-grep scan --config .agents/skills/cpp-code-quality/rules/sgconfig.yml {staged_files}
 
     gitleaks-secrets:
