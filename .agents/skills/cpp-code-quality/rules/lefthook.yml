@@ -1,0 +1,21 @@
+# Lefthook local pre-commit configuration
+# Run `lefthook install` once in the repository root to activate.
+
+pre-commit:
+  parallel: true
+  commands:
+    clang-format:
+      glob: "*.{c,cc,cpp,cxx,h,hpp,hh,hxx}"
+      exclude: "(^|/)(third_party|vendor|external|build|cmake-build|_deps)/|\\.(pb|capnp)\\."
+      run: clang-format --dry-run --Werror {staged_files}
+
+    ast-grep:
+      glob: "*.{c,cc,cpp,cxx,h,hpp,hh,hxx}"
+      exclude: "(^|/)(third_party|vendor|external|build|cmake-build|_deps)/|\\.(pb|capnp)\\."
+      run: ast-grep scan --config sgconfig.yml {staged_files}
+
+    gitleaks-secrets:
+      run: gitleaks git -l warn --staged --no-banner --redact --config .gitleaks.toml
+
+    gitleaks-privacy:
+      run: gitleaks git -l warn --staged --no-banner --redact --config .gitleaks-privacy.toml

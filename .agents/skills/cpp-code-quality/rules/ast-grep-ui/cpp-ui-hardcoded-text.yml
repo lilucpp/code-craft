@@ -1,0 +1,18 @@
+id: cpp-ui-hardcoded-text
+language: Cpp
+severity: error
+message: "表现层控件/弹窗禁止硬编码中文字符串；请统一接入国际化字典 Tr(...)"
+rule:
+  any:
+    - pattern: $OBJ->$METHOD($ARG)
+    - pattern: $OBJ.$METHOD($ARG)
+    - pattern: $FN($$$, $ARG)
+    - pattern: $FN($A, $ARG, $B)
+constraints:
+  METHOD:
+    regex: '^(setText|setWindowTitle|setToolTip|setPlaceholderText|showMessage)$'
+  FN:
+    regex: '^QMessageBox::'
+  ARG:
+    kind: string_literal
+    regex: '\p{Han}'

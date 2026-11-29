@@ -68,16 +68,16 @@ quadrantChart
 当发现 Agent 反复犯同一类错误（Slop）时，**禁止优先往 `GEMINI.md` / `AGENTS.md` / Always-On Rules 追加自然语言警告**，必须优先按以下阶梯固化：
 1. **编译器与类型系统**：`-Werror`、C++17 `[[nodiscard]]`、`explicit`、`StrongType`、Typestate 状态机；
 2. **AST 静态检查**：启用 `.clang-tidy` 对应规则并加入 `WarningsAsErrors`；
-3. **构建边界与扫描脚本**：CMake `PUBLIC`/`PRIVATE` 隔离、`check_include_dag.py`、`lint_redlines.py`；
+3. **构建边界与声明式规则引擎**：CMake `PUBLIC`/`PRIVATE` 隔离、`check_include_dag.py`、`ast-grep`（YAML 结构 AST 规则）、`gitleaks`（TOML 隐私与密钥）、`clang-query`（Clang 语义 Matcher）及 `lefthook`（本地 `pre-commit` 并行门禁）；
 4. **自动化测试与不变式**：RapidCheck 属性测试、libFuzzer、故障注入、ASan/UBSan/TSan 压测；
 5. **Markdown 规则（兜底）**：仅保留静态工具与测试无法自动判定的高层设计哲学与协作准则。
 
-### 4.2 新 Lint 准入四步路由与复杂度冻结（防正则脚本膨胀）
-严禁使用 Python 正则脚本模拟 C++ AST 或做基于变量名猜测的算术/数据流推导。新增任何检查规则必须按以下四步分流：
-1. **先查 AST 工具**：先运行 `clang-tidy --list-checks` 或查编译器 `-W...`；凡 AST/符号执行可覆盖的，必须配置到 `.clang-tidy`；
-2. **模块依赖拓扑**：凡涉及目录分层、`#include` 环路与 `detail/` 隔离的，必须配置到 `.arch-boundaries.json` / `check_include_dag.py`；
-3. **词法红线冻结（`lint_redlines.py`）**：仅允许收录**纯固定 API 名称或固定字面量黑名单**（由 `scripts/self_test.sh` 强制锁定 **$\le 5$ 类 `rule_id` 且总行数 $\le 380$ 行**）；
-4. **复杂语义与协议不变式**：凡涉及协议校验范围、反序列化上界（`len > size - offset`）、锁序拓扑等，一律写入 `coding-standards.md`（1 行事前生成心智）+ `cpp-verification-playbook`（Gate 1 必测 & Gate 3 盲审）。
+### 4.2 新 Lint 准入四步路由（声明式规则优先，拒绝 Python 正则脚本膨胀）
+严禁手写命令式 Python 正则脚本去模拟 C++ 词法/AST 或做变量名猜测。新增任何检查规则必须按以下四步分流：
+1. **先查编译器与语义 AST 工具**：优先用编译器 `-W...`、`.clang-tidy` 现有规则；需要自定义 C++ 类型语义判断时写 **`clang-query`**（`.query` Matcher）而非编译插件；
+2. **结构化代码反模式进 `ast-grep`**：API 黑名单、空 `catch`、比较器取反、跨平台陷阱等结构模式，统一写为 `rules/ast-grep/*.yml`（由 Tree-sitter CST 精确解析，天然隔离注释/字符串）；
+3. **隐私路径与密钥进 `gitleaks`**：本机用户路径、Token、未脱敏夹具特征统一写进 `.gitleaks*.toml`；跨文件 `#include` 环路与分层拓扑依赖进 `check_include_dag.py` / `.arch-boundaries.json`；
+4. **复杂语义与协议不变式**：仅把跨函数协议校验范围、锁序拓扑等静态模式无法表达的约束写入 `coding-standards.md`（1 行事前生成心智）+ `cpp-verification-playbook`（Gate 1 必测 & Gate 3 盲审）。
 
 ### 4.3 常驻规则“事前心智 + 事后兜底”平衡（Always-On Context Hygiene）
 * 常驻规则（如 `coding-standards.md`）应剥离工具配置细节（如 `.clang-format` 的 YAML 键名），但**必须保留高浓缩的定量生成心智**（如“函数 20~30 行/硬上限 60 行、入参 $\le 3$、嵌套 $\le 3$ 卫语句平铺”），以提高模型第一次生成命中率（First-Pass Yield），再由 Lint 提供 100% 确定性兜底。

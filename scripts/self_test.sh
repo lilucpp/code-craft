@@ -7,6 +7,7 @@ set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SCRIPTS_QUALITY="${REPO_ROOT}/.agents/skills/cpp-code-quality/scripts"
+RULES_QUALITY="${REPO_ROOT}/.agents/skills/cpp-code-quality/rules"
 SCRIPTS_DESIGN="${REPO_ROOT}/.agents/skills/code-design/scripts"
 SCRIPTS_PLAYBOOK="${REPO_ROOT}/.agents/skills/cpp-verification-playbook/scripts"
 EXAMPLES_SYS="${REPO_ROOT}/.agents/skills/systems-data-design/examples"
@@ -37,10 +38,10 @@ bash -n "${SCRIPTS_QUALITY}/init_config.sh"
 bash -n "${SCRIPTS_QUALITY}/run_check.sh"
 bash -n "${SCRIPTS_PLAYBOOK}/verify_gate.sh"
 bash -n "${REPO_ROOT}/scripts/self_test.sh"
-python3 -m py_compile "${SCRIPTS_QUALITY}/lint_redlines.py" "${SCRIPTS_DESIGN}/check_include_dag.py"
+python3 -m py_compile "${SCRIPTS_DESIGN}/check_include_dag.py"
 
 python3 - "${REPO_ROOT}" << 'PY'
-import glob, os, re, sys
+import glob, os, re, sys, tomllib
 
 root = sys.argv[1]
 os.chdir(root)
@@ -70,19 +71,15 @@ for skill_md in sorted(glob.glob(".agents/skills/*/SKILL.md")):
     assert re.match(r"^[a-z0-9-]+$", name) and len(name) <= 64, f"Invalid name in {skill_md}: {name}"
     assert len(desc) <= 1024, f"Description > 1024 chars in {skill_md}: {len(desc)}"
 
-# Enforce Complexity Freeze on lint_redlines.py (<= 5 rule classes, <= 380 LOC)
-redline_path = ".agents/skills/cpp-code-quality/scripts/lint_redlines.py"
-with open(redline_path, "r", encoding="utf-8") as f:
-    redline_src = f.read()
-redline_loc = len(redline_src.splitlines())
-redline_rules = set(re.findall(r'rule_id="(redline-[a-z0-9-]+)"', redline_src))
-if len(redline_rules) > 5 or redline_loc > 380:
-    print(
-        f"❌ [FAIL] lint_redlines.py 触发复杂度冻结红线 (当前: {len(redline_rules)} 类规则 / {redline_loc} 行; 上限: 5 类规则 / 380 行)！\n"
-        "   禁止用正则模拟 AST 语义分析：语法/类型/控制流问题请配置 .clang-tidy；协议/业务不变式请写入 coding-standards.md 事前心智与 Gate 3 盲审清单。",
-        file=sys.stderr,
-    )
-    sys.exit(1)
+# Validate declarative YAML/TOML rule configs
+import yaml
+for yml_path in sorted(glob.glob(".agents/skills/cpp-code-quality/rules/*.yml") + glob.glob(".agents/skills/cpp-code-quality/rules/ast-grep*/*.yml")):
+    with open(yml_path, "r", encoding="utf-8") as f:
+        assert yaml.safe_load(f) is not None, f"Empty/invalid YAML: {yml_path}"
+
+for toml_path in sorted(glob.glob(".agents/skills/cpp-code-quality/rules/*.toml")):
+    with open(toml_path, "rb") as f:
+        assert isinstance(tomllib.load(f), dict), f"Invalid TOML: {toml_path}"
 
 md_files = sorted(glob.glob(".agents/skills/*/SKILL.md") + glob.glob(".agents/rules/*.md") + ["README.md", "README_EN.md"])
 for md in md_files:
@@ -111,6 +108,10 @@ diff -u "${REPO_ROOT}/.clang-tidy" "${INIT_DIR}/.clang-tidy"
 assert_eq $? 0 "init_config.sh 生成的 .clang-tidy 与根目录一致"
 diff -u "${REPO_ROOT}/.clang-format" "${INIT_DIR}/.clang-format"
 assert_eq $? 0 "init_config.sh 生成的 .clang-format 与根目录一致"
+for expected_init in "sgconfig.yml" ".ast-grep/cpp-banned-c-api.yml" ".gitleaks.toml" ".gitleaks-privacy.toml" "lefthook.yml"; do
+  test -f "${INIT_DIR}/${expected_init}"
+  assert_eq $? 0 "init_config.sh 生成声明式规则配置: ${expected_init}"
+done
 
 echo "[3/7] run_check.sh 严格门禁 / --warn-only / 0-commit / Monorepo 子目录检查..."
 ZERO_DIR="${WORK_DIR}/zero_repo"
@@ -247,7 +248,7 @@ RC_POST_COMMIT=$?
 set -e
 assert_eq "$RC_POST_COMMIT" 1 "--mode=diff 在已 commit 后自动回退对比 HEAD~1..HEAD 并拦截违规"
 
-echo "[4/7] lint_redlines.py 红线正反例回归测试..."
+echo "[4/7] ast-grep / gitleaks / clang-query / lefthook 声明式规则引擎回归测试..."
 RED_DIR="${WORK_DIR}/redline"
 mkdir -p "${RED_DIR}"
 cat << 'EOF' > "${RED_DIR}/clean.cpp"
@@ -263,22 +264,37 @@ int Clean(const CustomRng &rng) {
   rng.fork();
   const CustomRng *ptr = &rng;
   const int spaced_arrow = ptr -> rand();
-  // NOLINTNEXTLINE(redline): boundary test
+  // ast-grep-ignore: cpp-banned-c-api
   const int n = atoi("7");
-  const char *p = "../build/tool";  // NOLINT(redline): fixture
+  // ast-grep-ignore: cpp-fragile-cwd-path
+  const char *p = "../build/tool";
   lbl->setText(Tr("确定"));
+  const char *home_ok = "/home/user/docs/a.txt";
+  const char *home_skip = "/home/alice/skip"; // gitleaks:allow
+#ifndef _WIN32
+  const char *devnull_ok = "ls >/dev/null 2>&1";
+#endif
   std::error_code fs_ec;
   if (!std::filesystem::exists(p, fs_ec)) {
     if (fs_ec) return -1;
   }
+  std::error_code ec2;
+  const bool still_exists = std::filesystem::exists(p, ec2);
+  if (!ec2 && !still_exists) return -1;
   const std::size_t offset = 1;
   const std::size_t len = 2;
   if (len > doc.size() - offset) return -1;
-  return spaced_arrow + n + static_cast<int>(doc.size()) + (raw[0] != '\0') + (p[0] != '\0');
+  return spaced_arrow + n + static_cast<int>(doc.size()) + (raw[0] != '\0') + (p[0] != '\0') + (home_ok[0] != '\0') + (home_skip[0] != '\0');
 }
 EOF
-python3 "${SCRIPTS_QUALITY}/lint_redlines.py" --check-ui-i18n "${RED_DIR}/clean.cpp" >/dev/null
-assert_eq $? 0 "lint_redlines.py 正例与豁免零误报"
+ast-grep scan --config "${RULES_QUALITY}/sgconfig.yml" "${RED_DIR}/clean.cpp" >/dev/null
+assert_eq $? 0 "ast-grep 正例与豁免零误报"
+ast-grep scan --config "${RULES_QUALITY}/sgconfig-ui.yml" "${RED_DIR}/clean.cpp" >/dev/null
+assert_eq $? 0 "ast-grep UI i18n 正例 Tr(...) 零误报"
+gitleaks dir --no-banner --redact --config "${RULES_QUALITY}/gitleaks.toml" "${RED_DIR}/clean.cpp" >/dev/null
+assert_eq $? 0 "gitleaks 密钥扫描正例零误报"
+gitleaks dir --no-banner --redact --config "${RULES_QUALITY}/gitleaks-privacy.toml" "${RED_DIR}/clean.cpp" >/dev/null
+assert_eq $? 0 "gitleaks 隐私路径扫描正例(/home/user + allow)零误报"
 
 cat << 'EOF' > "${RED_DIR}/bad.cpp"
 #include <cstdlib>
@@ -298,26 +314,73 @@ void Bad(const char *s, int factor) {
   }
   const char *p = "../build/bin";
   lbl->setText("硬编码文案");
+  std::stable_sort(v.begin(), v.end(), [&](auto a, auto b) {
+    return asc ? is_less(a, b) : !is_less(a, b);
+  });
+  const char *sh = "cmd >/dev/null 2>&1";
+  QCollator c(QLocale(QLocale::Chinese));
   std::error_code fs_ec;
   if (!std::filesystem::exists(p, fs_ec)) {
     return;
   }
   (void)p;
+  (void)sh;
 }
 EOF
 set +e
-RED_OUT=$(python3 "${SCRIPTS_QUALITY}/lint_redlines.py" --check-ui-i18n "${RED_DIR}/bad.cpp" 2>&1)
-RC_RED_BAD=$?
+SG_OUT=$(ast-grep scan --config "${RULES_QUALITY}/sgconfig.yml" "${RED_DIR}/bad.cpp" 2>&1)
+RC_SG_BAD=$?
+SG_UI_OUT=$(ast-grep scan --config "${RULES_QUALITY}/sgconfig-ui.yml" "${RED_DIR}/bad.cpp" 2>&1)
+RC_SG_UI_BAD=$?
 set -e
-assert_eq "$RC_RED_BAD" 1 "lint_redlines.py 检出反例阻断"
-for expected_rule in "strcpy()" "atoi()" "rand()" "system()" "redline-swallowed-catch" "redline-fragile-cwd-path" "redline-ui-hardcoded-text" "redline-ignored-fs-error-code"; do
-  if ! printf '%s' "$RED_OUT" | grep -q "$expected_rule"; then
-    echo "❌ [FAIL] lint_redlines.py 未匹配预期规则: ${expected_rule}" >&2
+assert_eq "$RC_SG_BAD" 1 "ast-grep 检出 C++ 结构反例阻断"
+assert_eq "$RC_SG_UI_BAD" 1 "ast-grep UI i18n 检出硬编码中文阻断"
+for expected_rule in "cpp-banned-c-api" "cpp-swallowed-catch" "cpp-fragile-cwd-path" "cpp-ignored-fs-error-code" "cpp-sort-negated-less" "cpp-posix-shell-redirect" "cpp-qcollator-chinese"; do
+  if ! printf '%s' "$SG_OUT" | grep -q "$expected_rule"; then
+    echo "❌ [FAIL] ast-grep 未匹配预期规则: ${expected_rule}" >&2
     exit 1
   fi
 done
-echo "  ✅ [PASS] lint_redlines.py 5 类冻结词法规则 (8 处违例) 全部精准命中"
+if ! printf '%s' "$SG_UI_OUT" | grep -q "cpp-ui-hardcoded-text"; then
+  echo "❌ [FAIL] ast-grep UI 未匹配预期规则: cpp-ui-hardcoded-text" >&2
+  exit 1
+fi
+echo "  ✅ [PASS] ast-grep 8 类声明式规则 (含 UI/排序/跨平台/fs_ec) 全部精准命中"
 PASS_COUNT=$((PASS_COUNT + 1))
+
+cat << 'EOF' > "${RED_DIR}/privacy_bad.cpp"
+const char *p = "/home/peanut/secret.doc";
+const char *w = "D:/tmp/_gen_word/a.docx";
+EOF
+set +e
+gitleaks dir --no-banner --redact --config "${RULES_QUALITY}/gitleaks-privacy.toml" "${RED_DIR}/privacy_bad.cpp" >/dev/null 2>&1
+RC_GL_BAD=$?
+set -e
+assert_eq "$RC_GL_BAD" 1 "gitleaks 检出本机真实用户目录与 _gen_word 泄露"
+
+cat << 'EOF' > "${RED_DIR}/query_bad.cpp"
+#include <cstdlib>
+void QBad() { std::system("ls"); }
+EOF
+cat << 'EOF' > "${RED_DIR}/query_ok.cpp"
+int QOk(int a) { return a + 1; }
+EOF
+CQ_BAD_OUT=$(clang-query-18 -f "${RULES_QUALITY}/cpp-semantic.query" "${RED_DIR}/query_bad.cpp" -- -std=c++17 2>&1 || true)
+CQ_OK_OUT=$(clang-query-18 -f "${RULES_QUALITY}/cpp-semantic.query" "${RED_DIR}/query_ok.cpp" -- -std=c++17 2>&1 || true)
+if ! printf '%s' "$CQ_BAD_OUT" | grep -q "Match #" || printf '%s' "$CQ_OK_OUT" | grep -q "Match #"; then
+  echo "❌ [FAIL] clang-query-18 语义检查未按预期命中正反例" >&2
+  exit 1
+fi
+echo "  ✅ [PASS] clang-query-18 语义 AST Matcher 正反例验证通过"
+PASS_COUNT=$((PASS_COUNT + 1))
+
+(
+  cd "${INIT_DIR}"
+  git init -q && git config user.email "t@e.com" && git config user.name "T"
+  lefthook install >/dev/null 2>&1
+  lefthook dump >/dev/null 2>&1
+)
+assert_eq $? 0 "lefthook install 与 lefthook.yml 配置解析通过"
 
 echo "[5/7] check_include_dag.py 架构边界与环路回归测试..."
 DAG_DIR="${WORK_DIR}/dag"

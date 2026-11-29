@@ -38,7 +38,7 @@
 ## 4. 机器硬门禁与实证交付底线
 
 - **C++17 交付前必过门禁**（默认严格阻断；老项目摸底须由用户明确指示后才追加 `--warn-only`）：
-  1. `.agents/skills/cpp-code-quality/scripts/run_check.sh --mode=diff`（覆盖 `clang-format` + `clang-tidy` + `cppcheck` + `lint_redlines.py`）；
+  1. `.agents/skills/cpp-code-quality/scripts/run_check.sh --mode=diff`（覆盖 `clang-format` + `clang-tidy` + `cppcheck` + `ast-grep` + `gitleaks` + 可选 `clang-query`）；
   2. 多模块工程执行 `.agents/skills/code-design/scripts/check_include_dag.py` 校验无环与边界；
   3. 测试套件开启 `ASan + UBSan`（并发模块额外过 `TSan`）。
 - **快速失败与实证验证**：严禁静默吞异常；遇歧义或并发/底层机制不确定时，编写最小 Demo 实际运行验证。

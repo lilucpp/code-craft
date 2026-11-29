@@ -107,7 +107,7 @@ flowchart TD
 ### 🔍 代码审查报告 [档位: strict | legacy]
 
 #### 一、 总体评价 & 阶段零机械门禁证据 (Phase 0 & Evidence Bundle)
-- **静态门禁**：`run_check.sh --mode=diff --profile=strict` -> `exit 0` (`format=0, tidy=0, cppcheck=0, redline=0, repo=0`)；`check_include_dag.py` -> `0 环路/越权`（若为 `legacy` 档，注明 `format=SKIPPED (legacy)`）
+- **静态门禁**：`run_check.sh --mode=diff --profile=strict` -> `exit 0` (`format=0, tidy=0, cppcheck=0, ast_grep=0, gitleaks=0, query=0`)；`check_include_dag.py` -> `0 环路/越权`（若为 `legacy` 档，注明 `format=SKIPPED (legacy)`）
 - **动态测试**：`ctest` (ASan+UBSan) 42/42 通过；并发模块 TSan (`--gtest_repeat=50`) 通过
 - **总体结论**：核心逻辑通过硬门禁，但存在局部圈复杂度过高、职责未分离的坏味道，建议按以下方案分步重构。
 

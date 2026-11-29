@@ -1,0 +1,24 @@
+# Code-Craft repository pre-commit checks
+# Activate via `lefthook install` in repository root.
+
+pre-commit:
+  parallel: true
+  commands:
+    shell-syntax:
+      glob: "*.sh"
+      run: bash -n {staged_files}
+
+    python-syntax:
+      glob: "*.py"
+      run: python3 -m py_compile {staged_files}
+
+    ast-grep:
+      glob: "*.{c,cc,cpp,cxx,h,hpp,hh,hxx}"
+      exclude: "(^|/)(third_party|vendor|external|build|cmake-build|_deps)/|\\.(pb|capnp)\\."
+      run: ast-grep scan --config .agents/skills/cpp-code-quality/rules/sgconfig.yml {staged_files}
+
+    gitleaks-secrets:
+      run: gitleaks git -l warn --staged --no-banner --redact --config .agents/skills/cpp-code-quality/rules/gitleaks.toml
+
+    gitleaks-privacy:
+      run: gitleaks git -l warn --staged --no-banner --redact --config .agents/skills/cpp-code-quality/rules/gitleaks-privacy.toml

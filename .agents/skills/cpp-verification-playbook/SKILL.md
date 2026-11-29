@@ -47,7 +47,7 @@ flowchart TD
    ./.agents/skills/cpp-verification-playbook/scripts/verify_gate.sh --dir=. --mode=diff --require-tests
    ```
    （并发改动可追加 `--tsan-repeat=20`）
-3. **错误驱动棘轮与准入边界**：凡在 Gate 2 反复踩坑的 AI 错误，按 `skill-craft` 四步路由下沉：AST/类型问题进 `.clang-tidy`；模块依赖进 `check_include_dag.py`；`lint_redlines.py` 冻结在 $\le 5$ 类纯词法/API 黑名单（严禁写算术/变量名猜测正则）；复杂协议与算术边界写入 `coding-standards.md` 事前心智与 Gate 3 盲审清单。
+3. **错误驱动棘轮与准入边界**：凡在 Gate 2 反复踩坑的 AI 错误，按 `skill-craft` 四步路由下沉：AST/类型语义问题进 `.clang-tidy` 或 `clang-query`（`.query`）；模块依赖进 `check_include_dag.py`；结构化语法反模式直接写为 **YAML 规则**进 `ast-grep`（`rules/ast-grep/*.yml`），隐私路径/密钥进 `.gitleaks.toml`；复杂协议与跨函数不变式写入 `coding-standards.md` 事前心智与 Gate 3 盲审清单。
 
 ### Gate 3：独立上下文盲审与归零闭环（Fresh-Context Blind Review Loop）
 > **防确认偏误铁律**：T2 级改动交付前，必须通过 `invoke_subagent`（或 `swarm` 中的只读 `verifier`）在干净上下文执行两段式盲审，严禁向其透传“我已修复/通过”的作者暗示：

@@ -5,6 +5,8 @@
 set -euo pipefail
 
 TARGET_DIR="${1:-.}"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+RULES_SRC_DIR="$(cd "${SCRIPT_DIR}/../rules" && pwd)"
 
 echo "=================================================="
 echo "🚀 正在初始化 C++ 代码风格与静态检查配置 -> $TARGET_DIR"
@@ -146,6 +148,40 @@ CheckOptions:
 ...
 EOF
   echo "  ✅ 已创建: $CLANG_TIDY_FILE (高信噪比强门禁 / 自动屏蔽三方库)"
+fi
+
+# 4. 生成 ast-grep 声明式规则集 (sgconfig.yml + .ast-grep/)
+SG_CONFIG_FILE="$TARGET_DIR/sgconfig.yml"
+if [ -f "$SG_CONFIG_FILE" ]; then
+  echo "  ℹ️  sgconfig.yml 已存在，跳过覆盖"
+else
+  mkdir -p "$TARGET_DIR/.ast-grep"
+  cp -f "$RULES_SRC_DIR/ast-grep/"*.yml "$TARGET_DIR/.ast-grep/"
+  cat << 'EOF' > "$SG_CONFIG_FILE"
+ruleDirs:
+  - ./.ast-grep
+EOF
+  echo "  ✅ 已创建: $SG_CONFIG_FILE 与 .ast-grep/ (ast-grep 声明式规则)"
+fi
+
+# 5. 生成 gitleaks 密钥与隐私路径配置
+for gl_name in gitleaks.toml gitleaks-privacy.toml; do
+  dst="$TARGET_DIR/.${gl_name}"
+  if [ -f "$dst" ]; then
+    echo "  ℹ️  .${gl_name} 已存在，跳过覆盖"
+  else
+    cp -f "$RULES_SRC_DIR/$gl_name" "$dst"
+    echo "  ✅ 已创建: $dst"
+  fi
+done
+
+# 6. 生成 lefthook.yml 本地 pre-commit 编排配置
+LEFTHOOK_FILE="$TARGET_DIR/lefthook.yml"
+if [ -f "$LEFTHOOK_FILE" ]; then
+  echo "  ℹ️  lefthook.yml 已存在，跳过覆盖"
+else
+  cp -f "$RULES_SRC_DIR/lefthook.yml" "$LEFTHOOK_FILE"
+  echo "  ✅ 已创建: $LEFTHOOK_FILE (执行 lefthook install 激活本地提交门禁)"
 fi
 
 echo "=================================================="

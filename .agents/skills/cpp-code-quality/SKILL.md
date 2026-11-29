@@ -56,11 +56,11 @@ flowchart TD
    ./.agents/skills/cpp-code-quality/scripts/env_check.sh
    ```
 2. 若工具缺失且无 root 权限，明确汇报给用户：
-   * Ubuntu / Debian 宿主机安装：`sudo apt-get update && sudo apt-get install -y clang-format clang-tidy cppcheck`
-   * 或提示用户直接通过 Docker 容器免安装执行。
+   * Ubuntu / Debian 宿主机安装：`sudo apt-get update && sudo apt-get install -y clang-format clang-tidy clang-tools cppcheck cmake`
+   * `ast-grep` / `lefthook` / `gitleaks` 可免 sudo 装入 `~/.local/bin/`（见 `env_check.sh` 提示），或使用 Docker 容器。
 
 ### 场景 2：初始化新项目或补全配置
-当项目根目录缺少 `.clang-format` 或 `.clang-tidy` 时：
+当项目根目录缺少 `.clang-format`、`sgconfig.yml` 或 `.clang-tidy` 时：
 1. 执行初始化脚本：
    ```bash
    ./.agents/skills/cpp-code-quality/scripts/init_config.sh .
@@ -68,7 +68,8 @@ flowchart TD
 2. 自动生成：
    * `.clang-format`：Google 风格，右对齐指针（`char *p`），行宽 120 列；
    * `.clang-format-ignore`：自动排除 `third_party/`, `build/`, `vendor/`；
-   * `.clang-tidy`：开启 `bugprone-*`, `cppcoreguidelines-*`, `performance-*` 等高信噪比规则，并通过 `HeaderFilterRegex` 屏蔽三方库头文件。
+   * `.clang-tidy`：开启 `bugprone-*`, `cppcoreguidelines-*`, `performance-*` 等高信噪比规则，并通过 `HeaderFilterRegex` 屏蔽三方库头文件；
+   * `sgconfig.yml` + `.ast-grep/`、`lefthook.yml`、`.gitleaks.toml` / `.gitleaks-privacy.toml`（声明式 AST 规则、密钥/隐私扫描与本地 `pre-commit` 钩子）。
 
 ### 场景 3：老项目增量检查（只检查新代码）
 当用户要求 *“这是老项目，只查刚改动的代码”*、*“这是老项目，先扫描不阻断”* 时：
@@ -85,15 +86,16 @@ flowchart TD
    ./.agents/skills/cpp-code-quality/scripts/run_check.sh --mode=diff --fix
    ```
 
-### 场景 4：全量项目扫描、格式化与红线检查
+### 场景 4：全量项目扫描、格式化与声明式 AST/隐私检查
 当用户要求 *“对整个项目执行全量静态分析与格式化”* 时：
-1. 全量严格检查并自动修复排版（依次执行 `clang-format`、`clang-tidy`、`cppcheck` 与红线扫描 `lint_redlines.py`）：
+1. 全量严格检查并自动修复排版（依次执行 `clang-format`、`clang-tidy`、`cppcheck`、`ast-grep`、`gitleaks` 及可选 `clang-query`）：
    ```bash
    ./.agents/skills/cpp-code-quality/scripts/run_check.sh --mode=all --fix
    ```
-2. 仅执行高危红线扫描（拦截 `strcpy`/`system`/`fork`/`rand`、空 `catch`、`./build/` 脆弱路径；GUI 项目可追加 `--check-ui-i18n`）：
+2. 仅执行声明式 AST 结构规则或隐私密钥扫描（拦截禁用 C API、空 `catch`、`!less` 排序、跨平台重定向及 UI 硬编码中文）：
    ```bash
-   ./.agents/skills/cpp-code-quality/scripts/run_check.sh --mode=diff --tool=redline
+   ./.agents/skills/cpp-code-quality/scripts/run_check.sh --mode=diff --tool=ast-grep
+   ./.agents/skills/cpp-code-quality/scripts/run_check.sh --mode=diff --tool=gitleaks
    ```
 3. 若宿主机未安装，采用 Docker 容器方式（零宿主污染）：
    ```bash

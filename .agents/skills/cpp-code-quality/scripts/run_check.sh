@@ -6,13 +6,14 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+RULES_DIR="$(cd "${SCRIPT_DIR}/../rules" && pwd)"
 
 MODE="diff"        # diff (增量模式) 或 all (全量模式)
 PROFILE="strict"   # strict (新项目全套门禁) 或 legacy (老项目免风格只查逻辑/内存/并发/边界)
 DO_FIX=false       # 是否自动应用修复 (clang-format -i)
 WARN_ONLY=false    # true: 仅扫描汇报不阻断 (exit 0)；false: 严格门禁 (默认)
 CHECK_UI_I18N=false # 是否开启表现层硬编码中文字符串校验
-TOOL="all"         # all, format, tidy, cppcheck, redline, repo
+TOOL="all"         # all, format, tidy, cppcheck, ast-grep, gitleaks, query, repo
 CPP_STD="c++17"    # 默认 C++ 标准 (无 compile_commands.json 时生效)
 TARGET_DIR="."
 CUSTOM_BUILD_DIR=""
@@ -30,7 +31,7 @@ show_help() {
   echo "  --check-ui-i18n    开启表现层控件/弹窗硬编码中文字符串拦截"
   echo "  --std=<std>        指定无编译数据库时的 C++ 标准（默认: c++17）"
   echo "  --build-dir=<dir>  指定含 compile_commands.json 的构建目录（默认自动探测 build/build-asan/build-debug）"
-  echo "  --tool=<name>      指定运行工具：all (默认), format, tidy, cppcheck, redline, repo"
+  echo "  --tool=<name>      指定运行工具：all (默认), format, tidy, cppcheck, ast-grep, gitleaks, query, repo"
   echo "  --dir=<path>       指定目标项目根目录（默认当前目录）"
   echo "  -h, --help         显示帮助信息"
   exit 0
@@ -60,8 +61,8 @@ case "$PROFILE" in
 esac
 
 case "$TOOL" in
-  all|format|tidy|cppcheck|redline|repo) ;;
-  *) echo "❌ 无效的 --tool 参数: $TOOL (可选: all, format, tidy, cppcheck, redline, repo)" >&2; exit 2 ;;
+  all|format|tidy|cppcheck|ast-grep|gitleaks|query|repo) ;;
+  *) echo "❌ 无效的 --tool 参数: $TOOL (可选: all, format, tidy, cppcheck, ast-grep, gitleaks, query, repo)" >&2; exit 2 ;;
 esac
 
 CALLER_PWD="$PWD"
@@ -134,9 +135,30 @@ mapfile -t FILES < <(get_source_files)
 FORMAT_ERRORS=0
 TIDY_ERRORS=0
 CPPCHECK_ERRORS=0
-REDLINE_ERRORS=0
+AST_GREP_ERRORS=0
+GITLEAKS_ERRORS=0
+QUERY_ERRORS=0
 REPO_ERRORS=0
 MISSING_TOOL_ERRORS=0
+
+BUILD_ARGS=()
+if [ -n "$CUSTOM_BUILD_DIR" ]; then
+  if [ -f "$CUSTOM_BUILD_DIR/compile_commands.json" ]; then
+    BUILD_ARGS=(-p "$CUSTOM_BUILD_DIR")
+  elif [ -f "$CALLER_PWD/$CUSTOM_BUILD_DIR/compile_commands.json" ]; then
+    BUILD_ARGS=(-p "$CALLER_PWD/$CUSTOM_BUILD_DIR")
+  else
+    echo "   ⚠️ 指定的 --build-dir ($CUSTOM_BUILD_DIR) 下未找到 compile_commands.json，尝试自动探测..."
+  fi
+fi
+if [ ${#BUILD_ARGS[@]} -eq 0 ]; then
+  for cand in build build-asan build_asan build-debug build_debug .; do
+    if [ -f "$cand/compile_commands.json" ]; then
+      BUILD_ARGS=(-p "$cand")
+      break
+    fi
+  done
+fi
 
 if [ ${#FILES[@]} -eq 0 ]; then
   echo "ℹ️  当前模式下未发现需要检查的 C++ 源文件。"
@@ -164,9 +186,9 @@ check_files_format_full() {
 # 2. 执行 clang-format 代码格式化
 if [ ${#FILES[@]} -gt 0 ] && { [ "$TOOL" = "all" ] || [ "$TOOL" = "format" ]; }; then
   if [ "$PROFILE" = "legacy" ]; then
-    echo "🎨 [1/5] 跳过 clang-format（legacy 档位不强制代码风格）。"
+    echo "🎨 [1/6] 跳过 clang-format（legacy 档位不强制代码风格）。"
   elif command -v clang-format &>/dev/null; then
-    echo "🎨 [1/5] 执行 clang-format 格式化校验..."
+    echo "🎨 [1/6] 执行 clang-format 格式化校验..."
     if [ "$MODE" = "diff" ] && git rev-parse --is-inside-work-tree &>/dev/null && \
        (command -v clang-format-diff &>/dev/null || command -v clang-format-diff.py &>/dev/null); then
       CMD="clang-format-diff"
@@ -209,7 +231,7 @@ if [ ${#FILES[@]} -gt 0 ] && { [ "$TOOL" = "all" ] || [ "$TOOL" = "format" ]; };
       fi
     fi
   else
-    echo "❌ [1/5] 未安装 clang-format（当前执行环境无 root 权限，无法自动安装）"
+    echo "❌ [1/6] 未安装 clang-format（当前执行环境无 root 权限，无法自动安装）"
     echo "   👉 请在宿主机终端手动运行: sudo apt-get install -y clang-format"
     if command -v docker &>/dev/null && docker ps &>/dev/null; then
       echo "   🐳 或使用 Docker 免安装格式化: docker run --rm -v \"\$(pwd):/src\" -w /src ghcr.io/muttleyxd/clang-tools:18 clang-format -i \$FILES"
@@ -221,25 +243,7 @@ fi
 # 3. 执行 clang-tidy 静态语义分析
 if [ ${#FILES[@]} -gt 0 ] && { [ "$TOOL" = "all" ] || [ "$TOOL" = "tidy" ]; }; then
   if command -v clang-tidy &>/dev/null; then
-    echo "🔍 [2/5] 执行 clang-tidy 静态分析 [档位: $PROFILE]..."
-    BUILD_ARGS=()
-    if [ -n "$CUSTOM_BUILD_DIR" ]; then
-      if [ -f "$CUSTOM_BUILD_DIR/compile_commands.json" ]; then
-        BUILD_ARGS=(-p "$CUSTOM_BUILD_DIR")
-      elif [ -f "$CALLER_PWD/$CUSTOM_BUILD_DIR/compile_commands.json" ]; then
-        BUILD_ARGS=(-p "$CALLER_PWD/$CUSTOM_BUILD_DIR")
-      else
-        echo "   ⚠️ 指定的 --build-dir ($CUSTOM_BUILD_DIR) 下未找到 compile_commands.json，尝试自动探测..."
-      fi
-    fi
-    if [ ${#BUILD_ARGS[@]} -eq 0 ]; then
-      for cand in build build-asan build_asan build-debug build_debug .; do
-        if [ -f "$cand/compile_commands.json" ]; then
-          BUILD_ARGS=(-p "$cand")
-          break
-        fi
-      done
-    fi
+    echo "🔍 [2/6] 执行 clang-tidy 静态分析 [档位: $PROFILE]..."
     if [ ${#BUILD_ARGS[@]} -eq 0 ]; then
       echo "   ℹ️ 未找到 compile_commands.json，采用通用参数扫描 (-std=$CPP_STD，建议使用 cmake -DCMAKE_EXPORT_COMPILE_COMMANDS=ON)"
     fi
@@ -277,7 +281,7 @@ if [ ${#FILES[@]} -gt 0 ] && { [ "$TOOL" = "all" ] || [ "$TOOL" = "tidy" ]; }; t
       echo "   ✅ clang-tidy 静态分析检查通过！"
     fi
   else
-    echo "❌ [2/5] 未安装 clang-tidy（当前执行环境无 root 权限，无法自动安装）"
+    echo "❌ [2/6] 未安装 clang-tidy（当前执行环境无 root 权限，无法自动安装）"
     echo "   👉 请在宿主机终端手动运行: sudo apt-get install -y clang-tidy"
     MISSING_TOOL_ERRORS=$((MISSING_TOOL_ERRORS + 1))
   fi
@@ -286,7 +290,7 @@ fi
 # 4. 执行 Cppcheck 轻量排查
 if [ ${#FILES[@]} -gt 0 ] && { [ "$TOOL" = "all" ] || [ "$TOOL" = "cppcheck" ]; }; then
   if command -v cppcheck &>/dev/null; then
-    echo "⚡ [3/5] 执行 Cppcheck 内存越界与未定义行为排查..."
+    echo "⚡ [3/6] 执行 Cppcheck 内存越界与未定义行为排查..."
     if ! cppcheck --language=c++ --std="$CPP_STD" \
                   --enable=warning,performance,portability \
                   --error-exitcode=1 \
@@ -304,43 +308,126 @@ if [ ${#FILES[@]} -gt 0 ] && { [ "$TOOL" = "all" ] || [ "$TOOL" = "cppcheck" ]; 
       echo "   ✅ Cppcheck 扫描通过。"
     fi
   else
-    echo "❌ [3/5] 未安装 cppcheck（当前执行环境无 root 权限，无法自动安装）"
+    echo "❌ [3/6] 未安装 cppcheck（当前执行环境无 root 权限，无法自动安装）"
     echo "   👉 请在宿主机终端手动运行: sudo apt-get install -y cppcheck"
     MISSING_TOOL_ERRORS=$((MISSING_TOOL_ERRORS + 1))
   fi
 fi
 
-# 5. 执行红线反模式静态扫描 (lint_redlines.py)
-if [ ${#FILES[@]} -gt 0 ] && { [ "$TOOL" = "all" ] || [ "$TOOL" = "redline" ]; }; then
-  if command -v python3 &>/dev/null && [ -f "$SCRIPT_DIR/lint_redlines.py" ]; then
-    echo "🚨 [4/5] 执行 C++ 红线反模式静态扫描..."
-    REDLINE_ARGS=()
-    [ "$CHECK_UI_I18N" = true ] && [ "$PROFILE" = "strict" ] && REDLINE_ARGS+=("--check-ui-i18n")
-    if ! python3 "$SCRIPT_DIR/lint_redlines.py" "${REDLINE_ARGS[@]}" "${FILES[@]}"; then
-      REDLINE_ERRORS=$((REDLINE_ERRORS + 1))
+# 5. 执行 ast-grep 声明式 AST 结构规则扫描
+if [ ${#FILES[@]} -gt 0 ] && { [ "$TOOL" = "all" ] || [ "$TOOL" = "ast-grep" ]; }; then
+  if command -v ast-grep &>/dev/null; then
+    echo "🚨 [4/6] 执行 ast-grep 声明式 C++ AST 规则扫描..."
+    SG_CFG="$RULES_DIR/sgconfig.yml"
+    [ -f "sgconfig.yml" ] && SG_CFG="sgconfig.yml"
+    if ! ast-grep scan --config "$SG_CFG" "${FILES[@]}"; then
+      AST_GREP_ERRORS=$((AST_GREP_ERRORS + 1))
+    fi
+    if [ "$CHECK_UI_I18N" = true ] && [ "$PROFILE" = "strict" ] && [ -f "$RULES_DIR/sgconfig-ui.yml" ]; then
+      if ! ast-grep scan --config "$RULES_DIR/sgconfig-ui.yml" "${FILES[@]}"; then
+        AST_GREP_ERRORS=$((AST_GREP_ERRORS + 1))
+      fi
+    fi
+    if [ "$AST_GREP_ERRORS" -eq 0 ]; then
+      echo "   ✅ ast-grep 声明式 AST 检查通过 (0 违规)。"
     fi
   else
-    echo "❌ [4/5] 未找到 python3 或 lint_redlines.py，无法执行红线静态扫描"
+    echo "❌ [4/6] 未安装 ast-grep（请运行: npm install -g --allow-scripts=@ast-grep/cli @ast-grep/cli）"
     MISSING_TOOL_ERRORS=$((MISSING_TOOL_ERRORS + 1))
   fi
 fi
 
-# 6. 可选：执行项目本地自定义扩展规则 (scripts/lint_repo.py)
+# 6. 执行 Gitleaks 密钥与隐私路径扫描
+if [ "$TOOL" = "all" ] || [ "$TOOL" = "gitleaks" ]; then
+  if command -v gitleaks &>/dev/null; then
+    echo "🔐 [5/6] 执行 Gitleaks 密钥与本地隐私路径扫描..."
+    GL_SEC_CFG="$RULES_DIR/gitleaks.toml"
+    [ -f ".gitleaks.toml" ] && GL_SEC_CFG=".gitleaks.toml"
+    GL_PRIV_CFG="$RULES_DIR/gitleaks-privacy.toml"
+    [ -f ".gitleaks-privacy.toml" ] && GL_PRIV_CFG=".gitleaks-privacy.toml"
+
+    if [ "$MODE" = "all" ]; then
+      if ! gitleaks dir -l warn --no-banner --redact --config "$GL_SEC_CFG" . || \
+         ! gitleaks dir -l warn --no-banner --redact --config "$GL_PRIV_CFG" .; then
+        GITLEAKS_ERRORS=$((GITLEAKS_ERRORS + 1))
+      fi
+    else
+      if git rev-parse --is-inside-work-tree &>/dev/null; then
+        mapfile -t LEAK_FILES < <(
+          {
+            git diff --relative --name-only --diff-filter=ACMR "$DIFF_BASE_REF" 2>/dev/null || true
+            git ls-files --others --exclude-standard 2>/dev/null || true
+          } | grep -vE "$EXCLUDE_REGEX" | sort -u || true
+        )
+      else
+        LEAK_FILES=("${FILES[@]}")
+      fi
+      for gf in "${LEAK_FILES[@]}"; do
+        [ -f "$gf" ] && [ ! -L "$gf" ] || continue
+        if ! gitleaks dir -l warn --no-banner --redact --config "$GL_SEC_CFG" "$gf" || \
+           ! gitleaks dir -l warn --no-banner --redact --config "$GL_PRIV_CFG" "$gf"; then
+          GITLEAKS_ERRORS=$((GITLEAKS_ERRORS + 1))
+          break
+        fi
+      done
+    fi
+    if [ "$GITLEAKS_ERRORS" -eq 0 ]; then
+      echo "   ✅ Gitleaks 密钥与隐私路径扫描通过。"
+    fi
+  else
+    echo "❌ [5/6] 未安装 gitleaks（请从 GitHub Releases 下载放到 ~/.local/bin/gitleaks）"
+    MISSING_TOOL_ERRORS=$((MISSING_TOOL_ERRORS + 1))
+  fi
+fi
+
+# 7. 执行 clang-query 语义 AST Matcher 检查（存在编译数据库或显式 --tool=query 时触发）
+CQ_BIN=""
+command -v clang-query-18 &>/dev/null && CQ_BIN="clang-query-18"
+[ -z "$CQ_BIN" ] && command -v clang-query &>/dev/null && CQ_BIN="clang-query"
+CQ_FILE="$RULES_DIR/cpp-semantic.query"
+[ -f "rules/cpp-semantic.query" ] && CQ_FILE="rules/cpp-semantic.query"
+
+if [ ${#FILES[@]} -gt 0 ] && { [ "$TOOL" = "query" ] || { [ "$TOOL" = "all" ] && [ ${#BUILD_ARGS[@]} -gt 0 ]; }; }; then
+  if [ -n "$CQ_BIN" ] && [ -f "$CQ_FILE" ]; then
+    echo "🔬 [6/6] 执行 clang-query 语义 AST Matcher 检查..."
+    for f in "${FILES[@]}"; do
+      [ -f "$f" ] || continue
+      if [ ${#BUILD_ARGS[@]} -gt 0 ]; then
+        CQ_OUT=$("$CQ_BIN" "${BUILD_ARGS[@]}" -f "$CQ_FILE" "$f" 2>&1 || true)
+      else
+        CQ_OUT=$("$CQ_BIN" -f "$CQ_FILE" "$f" -- "-std=$CPP_STD" 2>&1 || true)
+      fi
+      if printf '%s' "$CQ_OUT" | grep -q "Match #"; then
+        echo "$CQ_OUT" >&2
+        echo "   ❌ clang-query 语义规则命中违规: $f" >&2
+        QUERY_ERRORS=$((QUERY_ERRORS + 1))
+      fi
+    done
+    if [ "$QUERY_ERRORS" -eq 0 ]; then
+      echo "   ✅ clang-query 语义 AST 检查通过。"
+    fi
+  elif [ "$TOOL" = "query" ]; then
+    echo "❌ [6/6] 未找到 clang-query / clang-query-18 或查询文件 $CQ_FILE"
+    MISSING_TOOL_ERRORS=$((MISSING_TOOL_ERRORS + 1))
+  fi
+fi
+
+# 8. 可选：项目级自定义扩展脚本 (scripts/lint_repo.py)
 if [ -f "scripts/lint_repo.py" ] && { [ "$TOOL" = "all" ] || [ "$TOOL" = "repo" ]; }; then
   if command -v python3 &>/dev/null; then
-    echo "🔎 [5/5] 执行项目自定义扩展检查 (scripts/lint_repo.py)..."
+    echo "🔎 [扩展] 执行项目自定义扩展检查 (scripts/lint_repo.py)..."
     REPO_ARGS=("--mode=$MODE" "--profile=$PROFILE")
     [ -n "$DIFF_BASE_REF" ] && [ "$MODE" = "diff" ] && REPO_ARGS+=("--diff-base=$DIFF_BASE_REF")
     if ! python3 "scripts/lint_repo.py" "${REPO_ARGS[@]}"; then
       REPO_ERRORS=$((REPO_ERRORS + 1))
     fi
   else
-    echo "❌ [5/5] 未找到 python3，无法执行 scripts/lint_repo.py"
+    echo "❌ [扩展] 未找到 python3，无法执行 scripts/lint_repo.py"
     MISSING_TOOL_ERRORS=$((MISSING_TOOL_ERRORS + 1))
   fi
 fi
 
-TOTAL_ERRORS=$((FORMAT_ERRORS + TIDY_ERRORS + CPPCHECK_ERRORS + REDLINE_ERRORS + REPO_ERRORS + MISSING_TOOL_ERRORS))
+TOTAL_ERRORS=$((FORMAT_ERRORS + TIDY_ERRORS + CPPCHECK_ERRORS + AST_GREP_ERRORS + GITLEAKS_ERRORS + QUERY_ERRORS + REPO_ERRORS + MISSING_TOOL_ERRORS))
 
 echo "=================================================="
 if [ "$TOTAL_ERRORS" -eq 0 ]; then
@@ -349,7 +436,7 @@ if [ "$TOTAL_ERRORS" -eq 0 ]; then
   exit 0
 fi
 
-echo "📊 检查汇总: format=$FORMAT_ERRORS, tidy=$TIDY_ERRORS, cppcheck=$CPPCHECK_ERRORS, redline=$REDLINE_ERRORS, repo=$REPO_ERRORS, missing_tools=$MISSING_TOOL_ERRORS"
+echo "📊 检查汇总: format=$FORMAT_ERRORS, tidy=$TIDY_ERRORS, cppcheck=$CPPCHECK_ERRORS, ast_grep=$AST_GREP_ERRORS, gitleaks=$GITLEAKS_ERRORS, query=$QUERY_ERRORS, repo=$REPO_ERRORS, missing_tools=$MISSING_TOOL_ERRORS"
 if [ "$WARN_ONLY" = true ]; then
   echo "⚠️  [--warn-only] 检测到 $TOTAL_ERRORS 项问题，按老项目只扫描不阻断模式放行 (exit 0)。"
   echo "=================================================="

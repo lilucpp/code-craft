@@ -46,12 +46,26 @@ check_tool "clang-tidy" "clang-tidy" "现代 C++ 语法树级语义静态检查"
 check_tool "cppcheck" "cppcheck" "快速未定义行为与内存越界检测"
 
 # 5. 构建系统（用于导出 compile_commands.json）
-check_tool "cmake" "cmake" "生成编译数据库供 clang-tidy 使用"
+check_tool "cmake" "cmake" "生成编译数据库供 clang-tidy / clang-query 使用"
 
-# 6. Python3（用于执行 lint_redlines.py 与 check_include_dag.py）
-check_tool "python3" "python3" "运行红线检查与架构 DAG 拓扑门禁脚本"
+# 6. 声明式 AST 与隐私安全规则引擎
+check_tool "ast-grep" "ast-grep" "声明式 Tree-sitter AST 结构检查"
+check_tool "gitleaks" "gitleaks" "密钥与本地隐私路径检测"
+check_tool "lefthook" "lefthook" "Git Hook 并行门禁编排"
 
-# 7. 扩展质量与测试工具（可选，不阻塞核心门禁）
+if command -v clang-query-18 &>/dev/null; then
+  check_tool "clang-query" "clang-query-18" "Clang AST Matcher 语义规则查询"
+elif command -v clang-query &>/dev/null; then
+  check_tool "clang-query" "clang-query" "Clang AST Matcher 语义规则查询"
+else
+  echo "  ❌ [MISSING] clang-query (Clang AST Matcher 语义规则查询): 未找到"
+  MISSING_TOOLS+=("clang-query")
+fi
+
+# 7. Python3（用于执行 check_include_dag.py）
+check_tool "python3" "python3" "运行架构 DAG 拓扑门禁脚本"
+
+# 8. 扩展质量与测试工具（可选，不阻塞核心门禁）
 echo "--------------------------------------------------"
 echo "📦 扩展构建/覆盖率/Fuzzing 工具状态（可选）:"
 for opt_spec in \
@@ -100,7 +114,7 @@ else
   fi
 
   echo "• Ubuntu / Debian:"
-  echo "  sudo apt-get update && sudo apt-get install -y clang-format clang-tidy cppcheck cmake"
+  echo "  sudo apt-get update && sudo apt-get install -y clang-format clang-tidy clang-tools cppcheck cmake"
   echo ""
   echo "• RHEL / CentOS / Rocky / Fedora:"
   echo "  sudo dnf install -y clang-tools-extra cppcheck cmake"
@@ -109,7 +123,13 @@ else
   echo "  sudo pacman -S --noconfirm clang cppcheck cmake"
   echo ""
   echo "• macOS (Homebrew):"
-  echo "  brew install clang-format llvm cppcheck cmake"
+  echo "  brew install clang-format llvm cppcheck cmake ast-grep gitleaks lefthook"
+  echo ""
+  echo "• Linux 用户目录免 sudo 安装 ast-grep / lefthook / gitleaks:"
+  echo "  npm install -g --allow-scripts=@ast-grep/cli,lefthook @ast-grep/cli lefthook"
+  echo "  ln -sf \"\$(npm prefix -g)/bin/ast-grep\" ~/.local/bin/ast-grep"
+  echo "  ln -sf \"\$(npm prefix -g)/bin/lefthook\" ~/.local/bin/lefthook"
+  echo "  # gitleaks 单二进制可从 GitHub Releases 下载并放到 ~/.local/bin/gitleaks"
 
   if [ "$DOCKER_READY" = true ]; then
     echo ""
