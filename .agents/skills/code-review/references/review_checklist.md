@@ -90,3 +90,18 @@
 - [ ] **I/O、超时与异常早退边界 (I/O, Timeout & Error Paths)**：
   - `read`/`write`/`recv`/`send` 是否处理了部分读写（short read/write）与 `EINTR` 中断？
   - 超时参数为 `0`、负值或极大值时行为是否明确？错误/异常早退分支是否正确释放了已申请资源并保持对象状态一致？
+
+---
+
+## 7. 跨平台兼容、比较器契约与数据去敏层面 (All Profiles: Strict & Legacy 必查)
+- [ ] **排序比较器严格弱序 (Strict Weak Ordering)**：
+  - `std::sort` / `std::stable_sort` / `std::set` 等自定义比较器是否严格满足非自反性 `comp(x, x) == false` 与非对称性？
+  - 降序排序是否通过互换比较参数 `is_less(b, a)` 实现？（严禁写 `!is_less(a, b)`，相等元素返回 `true` 将导致越界崩溃或死循环）。
+- [ ] **Win / Linux 跨平台对称性与静态传递依赖**：
+  - 引入或升级静态三方库（如 `libarchive`、`opencv`、`doctotext`）时，CMake 与 CI 是否同步补齐对应系统的传递底层库（如 Linux `lzma`/`pthread`/`dl`，Windows MinGW `bcrypt`/`ws2_32` 等）？
+  - 是否存在未受 `#ifndef _WIN32` 隔离的 POSIX 专属调用或 Shell 重定向（如 `>/dev/null`、`2>/dev/null`、`std::system`）？
+  - 本地化/排序接口是否避开了平台差异陷阱（例如 Qt5 中 `QLocale(QLocale::Chinese).bcp47Name()` 返回 `"zh"` 缺失区域后缀，Windows 需显式使用 `"zh-CN"` / `CompareStringEx`）？
+- [ ] **测试去敏与路径净洁 (Privacy & Clean Fixtures)**：
+  - 新增测试用例、日志与夹具文件名是否全部使用合成数据，确认无本机真实用户目录（`/home/<user>`、`D:\tmp\`、`_gen_word`）或未经用户确认的真实个人文档名称残留？
+- [ ] **KISS 最小改动原则 (Keep It Simple)**：
+  - 本次修改是否精确覆盖根因？是否存在超出需求范围的推测性抽象或新旧双轨并存的冗余死代码？

@@ -8,25 +8,29 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 MODE="diff"        # diff (增量模式) 或 all (全量模式)
+PROFILE="strict"   # strict (新项目全套门禁) 或 legacy (老项目免风格只查逻辑/内存/并发/边界)
 DO_FIX=false       # 是否自动应用修复 (clang-format -i)
 WARN_ONLY=false    # true: 仅扫描汇报不阻断 (exit 0)；false: 严格门禁 (默认)
 CHECK_UI_I18N=false # 是否开启表现层硬编码中文字符串校验
-TOOL="all"         # all, format, tidy, cppcheck, redline
+TOOL="all"         # all, format, tidy, cppcheck, redline, repo
 CPP_STD="c++17"    # 默认 C++ 标准 (无 compile_commands.json 时生效)
 TARGET_DIR="."
 CUSTOM_BUILD_DIR=""
+CUSTOM_DIFF_BASE=""
 
 show_help() {
   echo "用法: $0 [选项]"
   echo "选项:"
   echo "  --mode=diff        增量模式（默认）：检查未提交改动；若工作区干净则自动对比 HEAD~1..HEAD"
   echo "  --mode=all         全量模式：对项目中所有的业务源码执行全面检查"
-  echo "  --fix              自动修复（应用 clang-format 排版）"
+  echo "  --profile=<name>   检查档位：strict (默认，全套+格式) 或 legacy (老项目，跳过格式与风格，聚焦缺陷/内存/并发)"
+  echo "  --diff-base=<ref>  增量模式下的基准 git ref（如 PR base SHA），默认自动探测"
+  echo "  --fix              自动修复（应用 clang-format 排版，legacy 档自动跳过）"
   echo "  --warn-only        仅扫描汇报不阻断（返回 exit 0，适合历史老项目摸底）"
   echo "  --check-ui-i18n    开启表现层控件/弹窗硬编码中文字符串拦截"
   echo "  --std=<std>        指定无编译数据库时的 C++ 标准（默认: c++17）"
   echo "  --build-dir=<dir>  指定含 compile_commands.json 的构建目录（默认自动探测 build/build-asan/build-debug）"
-  echo "  --tool=<name>      指定运行工具：all (默认), format, tidy, cppcheck, redline"
+  echo "  --tool=<name>      指定运行工具：all (默认), format, tidy, cppcheck, redline, repo"
   echo "  --dir=<path>       指定目标项目根目录（默认当前目录）"
   echo "  -h, --help         显示帮助信息"
   exit 0
@@ -34,23 +38,30 @@ show_help() {
 
 for arg in "$@"; do
   case "$arg" in
-    --mode=diff)     MODE="diff" ;;
-    --mode=all)      MODE="all" ;;
-    --fix)           DO_FIX=true ;;
-    --warn-only)     WARN_ONLY=true ;;
-    --check-ui-i18n) CHECK_UI_I18N=true ;;
-    --std=*)         CPP_STD="${arg#*=}" ;;
-    --build-dir=*)   CUSTOM_BUILD_DIR="${arg#*=}" ;;
-    --tool=*)        TOOL="${arg#*=}" ;;
-    --dir=*)         TARGET_DIR="${arg#*=}" ;;
-    -h|--help)       show_help ;;
+    --mode=diff)       MODE="diff" ;;
+    --mode=all)        MODE="all" ;;
+    --profile=*)       PROFILE="${arg#*=}" ;;
+    --diff-base=*)     CUSTOM_DIFF_BASE="${arg#*=}" ;;
+    --fix)             DO_FIX=true ;;
+    --warn-only)       WARN_ONLY=true ;;
+    --check-ui-i18n)   CHECK_UI_I18N=true ;;
+    --std=*)           CPP_STD="${arg#*=}" ;;
+    --build-dir=*)     CUSTOM_BUILD_DIR="${arg#*=}" ;;
+    --tool=*)          TOOL="${arg#*=}" ;;
+    --dir=*)           TARGET_DIR="${arg#*=}" ;;
+    -h|--help)         show_help ;;
     *) echo "未知参数: $arg"; show_help ;;
   esac
 done
 
+case "$PROFILE" in
+  strict|legacy) ;;
+  *) echo "❌ 无效的 --profile 参数: $PROFILE (可选: strict, legacy)" >&2; exit 2 ;;
+esac
+
 case "$TOOL" in
-  all|format|tidy|cppcheck|redline) ;;
-  *) echo "❌ 无效的 --tool 参数: $TOOL (可选: all, format, tidy, cppcheck, redline)" >&2; exit 2 ;;
+  all|format|tidy|cppcheck|redline|repo) ;;
+  *) echo "❌ 无效的 --tool 参数: $TOOL (可选: all, format, tidy, cppcheck, redline, repo)" >&2; exit 2 ;;
 esac
 
 CALLER_PWD="$PWD"
@@ -62,10 +73,10 @@ if [ "$WARN_ONLY" = true ]; then
 fi
 
 echo "=================================================="
-echo "🛡️  执行 C++ 质量检查 [模式: $MODE | 工具: $TOOL | 修复: $DO_FIX | 门禁: $GATE_LABEL | 标准: $CPP_STD]"
+echo "🛡️  执行 C++ 质量检查 [模式: $MODE | 档位: $PROFILE | 工具: $TOOL | 修复: $DO_FIX | 门禁: $GATE_LABEL | 标准: $CPP_STD]"
 echo "=================================================="
 
-EXCLUDE_REGEX='(^|/)(third_party|vendor|external|build|build[_-][^/]+|cmake-build[^/]*|_deps|\.agents|\.git)/|\.pb\.(cc|h)$'
+EXCLUDE_REGEX='(^|/)(third_party|vendor|external|build|build[_-][^/]+|cmake-build[^/]*|_deps|\.agents|\.git)/|\.(pb|capnp)\.(cc|c\+\+|cpp|h|hpp)$'
 
 # 1. 获取需要检查的源文件列表
 get_untracked_files() {
@@ -75,7 +86,9 @@ get_untracked_files() {
 }
 
 DIFF_BASE_REF="HEAD"
-if [ "$MODE" = "diff" ] && git rev-parse --is-inside-work-tree &>/dev/null; then
+if [ -n "$CUSTOM_DIFF_BASE" ]; then
+  DIFF_BASE_REF="$CUSTOM_DIFF_BASE"
+elif [ "$MODE" = "diff" ] && git rev-parse --is-inside-work-tree &>/dev/null; then
   if ! git rev-parse --verify HEAD &>/dev/null; then
     DIFF_BASE_REF="--cached"
   else
@@ -118,20 +131,20 @@ get_source_files() {
 
 mapfile -t FILES < <(get_source_files)
 
-if [ ${#FILES[@]} -eq 0 ]; then
-  echo "✅ 没有发现需要检查的 C++ 源文件（在当前模式下无变动或已被忽略）。"
-  exit 0
-fi
-
-echo "📋 待处理的目标文件清单 (${#FILES[@]} 个):"
-printf '   - %s\n' "${FILES[@]}"
-echo "--------------------------------------------------"
-
 FORMAT_ERRORS=0
 TIDY_ERRORS=0
 CPPCHECK_ERRORS=0
 REDLINE_ERRORS=0
+REPO_ERRORS=0
 MISSING_TOOL_ERRORS=0
+
+if [ ${#FILES[@]} -eq 0 ]; then
+  echo "ℹ️  当前模式下未发现需要检查的 C++ 源文件。"
+else
+  echo "📋 待处理的目标文件清单 (${#FILES[@]} 个):"
+  printf '   - %s\n' "${FILES[@]}"
+  echo "--------------------------------------------------"
+fi
 
 check_files_format_full() {
   local target_files=("$@")
@@ -149,9 +162,11 @@ check_files_format_full() {
 }
 
 # 2. 执行 clang-format 代码格式化
-if [ "$TOOL" = "all" ] || [ "$TOOL" = "format" ]; then
-  if command -v clang-format &>/dev/null; then
-    echo "🎨 [1/4] 执行 clang-format 格式化校验..."
+if [ ${#FILES[@]} -gt 0 ] && { [ "$TOOL" = "all" ] || [ "$TOOL" = "format" ]; }; then
+  if [ "$PROFILE" = "legacy" ]; then
+    echo "🎨 [1/5] 跳过 clang-format（legacy 档位不强制代码风格）。"
+  elif command -v clang-format &>/dev/null; then
+    echo "🎨 [1/5] 执行 clang-format 格式化校验..."
     if [ "$MODE" = "diff" ] && git rev-parse --is-inside-work-tree &>/dev/null && \
        (command -v clang-format-diff &>/dev/null || command -v clang-format-diff.py &>/dev/null); then
       CMD="clang-format-diff"
@@ -194,7 +209,7 @@ if [ "$TOOL" = "all" ] || [ "$TOOL" = "format" ]; then
       fi
     fi
   else
-    echo "❌ [1/4] 未安装 clang-format（当前执行环境无 root 权限，无法自动安装）"
+    echo "❌ [1/5] 未安装 clang-format（当前执行环境无 root 权限，无法自动安装）"
     echo "   👉 请在宿主机终端手动运行: sudo apt-get install -y clang-format"
     if command -v docker &>/dev/null && docker ps &>/dev/null; then
       echo "   🐳 或使用 Docker 免安装格式化: docker run --rm -v \"\$(pwd):/src\" -w /src ghcr.io/muttleyxd/clang-tools:18 clang-format -i \$FILES"
@@ -204,9 +219,9 @@ if [ "$TOOL" = "all" ] || [ "$TOOL" = "format" ]; then
 fi
 
 # 3. 执行 clang-tidy 静态语义分析
-if [ "$TOOL" = "all" ] || [ "$TOOL" = "tidy" ]; then
+if [ ${#FILES[@]} -gt 0 ] && { [ "$TOOL" = "all" ] || [ "$TOOL" = "tidy" ]; }; then
   if command -v clang-tidy &>/dev/null; then
-    echo "🔍 [2/4] 执行 clang-tidy 静态分析..."
+    echo "🔍 [2/5] 执行 clang-tidy 静态分析 [档位: $PROFILE]..."
     BUILD_ARGS=()
     if [ -n "$CUSTOM_BUILD_DIR" ]; then
       if [ -f "$CUSTOM_BUILD_DIR/compile_commands.json" ]; then
@@ -229,6 +244,14 @@ if [ "$TOOL" = "all" ] || [ "$TOOL" = "tidy" ]; then
       echo "   ℹ️ 未找到 compile_commands.json，采用通用参数扫描 (-std=$CPP_STD，建议使用 cmake -DCMAKE_EXPORT_COMPILE_COMMANDS=ON)"
     fi
 
+    TIDY_PROFILE_ARGS=()
+    if [ "$PROFILE" = "legacy" ]; then
+      TIDY_PROFILE_ARGS=(
+        "--checks=-*,bugprone-*,cert-*,clang-analyzer-core.*,clang-analyzer-cplusplus.*,clang-analyzer-deadcode.*,clang-analyzer-nullability.*,clang-analyzer-security.*,clang-analyzer-unix.*,concurrency-*,performance-*,-bugprone-easily-swappable-parameters,-performance-avoid-endl"
+        "--warnings-as-errors=-*,bugprone-*,cert-*,clang-analyzer-core.*,clang-analyzer-cplusplus.*,clang-analyzer-security.*,clang-analyzer-unix.*,concurrency-*,performance-*,-performance-avoid-endl"
+      )
+    fi
+
     FALLBACK_ARGS=("-std=$CPP_STD")
     for inc_dir in include src modules/*/include modules/*/src libs/*/include libs/*/src packages/*/include packages/*/src components/*/include components/*/src; do
       [ -d "$inc_dir" ] && FALLBACK_ARGS+=("-I$inc_dir")
@@ -238,12 +261,12 @@ if [ "$TOOL" = "all" ] || [ "$TOOL" = "tidy" ]; then
       [ -f "$f" ] || continue
       echo "   正在分析: $f"
       if [ ${#BUILD_ARGS[@]} -gt 0 ]; then
-        if ! clang-tidy "${BUILD_ARGS[@]}" "$f" --quiet; then
+        if ! clang-tidy "${BUILD_ARGS[@]}" "${TIDY_PROFILE_ARGS[@]}" "$f" --quiet; then
           echo "   ❌ clang-tidy 发现阻断性错误: $f"
           TIDY_ERRORS=$((TIDY_ERRORS + 1))
         fi
       else
-        if ! clang-tidy "$f" --quiet -- "${FALLBACK_ARGS[@]}"; then
+        if ! clang-tidy "${TIDY_PROFILE_ARGS[@]}" "$f" --quiet -- "${FALLBACK_ARGS[@]}"; then
           echo "   ❌ clang-tidy 发现阻断性错误: $f"
           TIDY_ERRORS=$((TIDY_ERRORS + 1))
         fi
@@ -254,16 +277,16 @@ if [ "$TOOL" = "all" ] || [ "$TOOL" = "tidy" ]; then
       echo "   ✅ clang-tidy 静态分析检查通过！"
     fi
   else
-    echo "❌ [2/4] 未安装 clang-tidy（当前执行环境无 root 权限，无法自动安装）"
+    echo "❌ [2/5] 未安装 clang-tidy（当前执行环境无 root 权限，无法自动安装）"
     echo "   👉 请在宿主机终端手动运行: sudo apt-get install -y clang-tidy"
     MISSING_TOOL_ERRORS=$((MISSING_TOOL_ERRORS + 1))
   fi
 fi
 
 # 4. 执行 Cppcheck 轻量排查
-if [ "$TOOL" = "all" ] || [ "$TOOL" = "cppcheck" ]; then
+if [ ${#FILES[@]} -gt 0 ] && { [ "$TOOL" = "all" ] || [ "$TOOL" = "cppcheck" ]; }; then
   if command -v cppcheck &>/dev/null; then
-    echo "⚡ [3/4] 执行 Cppcheck 内存越界与未定义行为排查..."
+    echo "⚡ [3/5] 执行 Cppcheck 内存越界与未定义行为排查..."
     if ! cppcheck --language=c++ --std="$CPP_STD" \
                   --enable=warning,performance,portability \
                   --error-exitcode=1 \
@@ -281,28 +304,43 @@ if [ "$TOOL" = "all" ] || [ "$TOOL" = "cppcheck" ]; then
       echo "   ✅ Cppcheck 扫描通过。"
     fi
   else
-    echo "❌ [3/4] 未安装 cppcheck（当前执行环境无 root 权限，无法自动安装）"
+    echo "❌ [3/5] 未安装 cppcheck（当前执行环境无 root 权限，无法自动安装）"
     echo "   👉 请在宿主机终端手动运行: sudo apt-get install -y cppcheck"
     MISSING_TOOL_ERRORS=$((MISSING_TOOL_ERRORS + 1))
   fi
 fi
 
 # 5. 执行红线反模式静态扫描 (lint_redlines.py)
-if [ "$TOOL" = "all" ] || [ "$TOOL" = "redline" ]; then
+if [ ${#FILES[@]} -gt 0 ] && { [ "$TOOL" = "all" ] || [ "$TOOL" = "redline" ]; }; then
   if command -v python3 &>/dev/null && [ -f "$SCRIPT_DIR/lint_redlines.py" ]; then
-    echo "🚨 [4/4] 执行 C++ 红线反模式静态扫描..."
+    echo "🚨 [4/5] 执行 C++ 红线反模式静态扫描..."
     REDLINE_ARGS=()
-    [ "$CHECK_UI_I18N" = true ] && REDLINE_ARGS+=("--check-ui-i18n")
+    [ "$CHECK_UI_I18N" = true ] && [ "$PROFILE" = "strict" ] && REDLINE_ARGS+=("--check-ui-i18n")
     if ! python3 "$SCRIPT_DIR/lint_redlines.py" "${REDLINE_ARGS[@]}" "${FILES[@]}"; then
       REDLINE_ERRORS=$((REDLINE_ERRORS + 1))
     fi
   else
-    echo "❌ [4/4] 未找到 python3 或 lint_redlines.py，无法执行红线静态扫描"
+    echo "❌ [4/5] 未找到 python3 或 lint_redlines.py，无法执行红线静态扫描"
     MISSING_TOOL_ERRORS=$((MISSING_TOOL_ERRORS + 1))
   fi
 fi
 
-TOTAL_ERRORS=$((FORMAT_ERRORS + TIDY_ERRORS + CPPCHECK_ERRORS + REDLINE_ERRORS + MISSING_TOOL_ERRORS))
+# 6. 可选：执行项目本地自定义扩展规则 (scripts/lint_repo.py)
+if [ -f "scripts/lint_repo.py" ] && { [ "$TOOL" = "all" ] || [ "$TOOL" = "repo" ]; }; then
+  if command -v python3 &>/dev/null; then
+    echo "🔎 [5/5] 执行项目自定义扩展检查 (scripts/lint_repo.py)..."
+    REPO_ARGS=("--mode=$MODE" "--profile=$PROFILE")
+    [ -n "$DIFF_BASE_REF" ] && [ "$MODE" = "diff" ] && REPO_ARGS+=("--diff-base=$DIFF_BASE_REF")
+    if ! python3 "scripts/lint_repo.py" "${REPO_ARGS[@]}"; then
+      REPO_ERRORS=$((REPO_ERRORS + 1))
+    fi
+  else
+    echo "❌ [5/5] 未找到 python3，无法执行 scripts/lint_repo.py"
+    MISSING_TOOL_ERRORS=$((MISSING_TOOL_ERRORS + 1))
+  fi
+fi
+
+TOTAL_ERRORS=$((FORMAT_ERRORS + TIDY_ERRORS + CPPCHECK_ERRORS + REDLINE_ERRORS + REPO_ERRORS + MISSING_TOOL_ERRORS))
 
 echo "=================================================="
 if [ "$TOTAL_ERRORS" -eq 0 ]; then
@@ -311,7 +349,7 @@ if [ "$TOTAL_ERRORS" -eq 0 ]; then
   exit 0
 fi
 
-echo "📊 检查汇总: format=$FORMAT_ERRORS, tidy=$TIDY_ERRORS, cppcheck=$CPPCHECK_ERRORS, redline=$REDLINE_ERRORS, missing_tools=$MISSING_TOOL_ERRORS"
+echo "📊 检查汇总: format=$FORMAT_ERRORS, tidy=$TIDY_ERRORS, cppcheck=$CPPCHECK_ERRORS, redline=$REDLINE_ERRORS, repo=$REPO_ERRORS, missing_tools=$MISSING_TOOL_ERRORS"
 if [ "$WARN_ONLY" = true ]; then
   echo "⚠️  [--warn-only] 检测到 $TOTAL_ERRORS 项问题，按老项目只扫描不阻断模式放行 (exit 0)。"
   echo "=================================================="

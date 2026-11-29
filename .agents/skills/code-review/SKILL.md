@@ -18,17 +18,46 @@ description: >-
 
 ```mermaid
 flowchart TD
-    A["接收代码/审查请求"] --> B["阶段一：坏味道排查"]
-    B --> C["阶段二：设计与架构合规性核对"]
-    C --> D["阶段三：分级评定 (Blocker/Major/Minor)"]
-    D --> E["阶段四：全局系统级审查 (强制卡点)"]
-    E --> F["输出结构化审查报告与全量回归验证"]
+    A["接收代码/审查请求"] --> P0["阶段零：档位判定与机械前置门禁<br/>(strict 全套+格式化 / legacy 免风格只查缺陷)"]
+    P0 --> B{"审查档位分流"}
+    B -->|新项目 strict| C["完整审查：坏味道 + 架构分层 + 风格/i18n + 并发/内存/边界/跨平台"]
+    B -->|老项目 legacy| D["聚焦审查：逻辑正确性 + 内存生命周期 + 多线程 + 边界/跨平台 + KISS"]
+    C --> E["阶段四：全局系统级审查 & 客观报告输出"]
+    D --> E
 ```
 
-### 阶段一：坏味道排查
-对照坏味道清单，逐一筛查代码是否存在设计腐化迹象：
-- 详细坏味道定义、表现与治疗手法查阅：[22种代码坏味道手册](./references/code_smells.md)
-- 快速核查清单：[审查快速核对表](./references/review_checklist.md)
+### 阶段零：档位自动判定与机械前置门禁（必先于人工阅读执行）
+审查任何代码前，**必须先自动执行机器静态检查拿到客观信号**：
+1. **脚本路径解析**：优先查找目标仓库 `./.agents/skills/.../scripts/`；若无 `.agents/` 目录，直接回退调用全局 `~/.gemini/config/skills/` 下对应脚本：
+   - 质量门禁：`~/.gemini/config/skills/cpp-code-quality/scripts/run_check.sh`
+   - 架构 DAG：`~/.gemini/config/skills/code-design/scripts/check_include_dag.py`
+2. **新项目 (`strict`) vs 老项目 (`legacy`) 自动判定**：
+   - **显式优先**：用户口头指定（如“老项目 review”/“按新项目”）或仓库根目录 `.codereview.json` 指定 `"profile": "legacy" | "strict"`；
+   - **自动推断**：若无显式指定，项目同时存在 `.clang-format` 与 `.clang-tidy` 时默认走 **`strict`（新项目全套门禁）**；缺失其一时默认走 **`legacy`（老项目增量缺陷档）**。
+3. **执行对应命令**：
+   - **新项目 (`strict`)**：
+     ```bash
+     ~/.gemini/config/skills/cpp-code-quality/scripts/run_check.sh --mode=diff --profile=strict
+     python3 ~/.gemini/config/skills/code-design/scripts/check_include_dag.py --root .
+     ```
+     （GUI 项目按需追加 `--check-ui-i18n`；若仓库存在 `scripts/lint_repo.py`，`run_check.sh` 会自动串联执行）
+   - **老项目 (`legacy`)**：
+     ```bash
+     ~/.gemini/config/skills/cpp-code-quality/scripts/run_check.sh --mode=diff --profile=legacy
+     ```
+     （自动跳过 `clang-format` 与风格/命名规则，保留 `bugprone-*`/`clang-analyzer-*`/`concurrency-*`/`cert-*`/`performance-*`、`cppcheck`、红线 API 与项目扩展安全/隐私/跨平台检查）
+   - 若项目存在 `build/`（或对应构建目录），同步核对编译告警与相关单测状态。
+
+### 阶段一：坏味道与聚焦维度排查
+- **新项目 (`strict`)**：对照完整清单筛查设计腐化迹象：
+  - 详细坏味道定义、表现与治疗手法查阅：[22种代码坏味道手册](./references/code_smells.md)
+  - 快速核查清单：[审查快速核对表](./references/review_checklist.md)
+- **老项目 (`legacy`)**：**跳过风格排版、命名长度、注释写法、历史代码重构等非缺陷项**，仅聚焦以下 5 个硬核维度及 [核对表第 4/6/7 节](./references/review_checklist.md)：
+  1. **逻辑正确性**（分支遗漏、状态机、错误码透传、`std::sort` 严格弱序）
+  2. **内存与生命周期**（所有权、UAF、悬空指针/引用/迭代器、资源泄漏）
+  3. **多线程与并发**（数据竞争、锁序、条件变量谓词、线程销毁前 `join`）
+  4. **边界与跨平台**（空/零、`size - 1` 下溢、整数溢出、Win/Linux 差异与静态依赖）
+  5. **KISS 与去敏**（改动最小精确、无双轨死代码、无本地敏感路径或真实隐私样本）
 
 ### 阶段二：设计与架构合规性核对
 1. **单一职责 (SRP)**：类或模块是否被多种不同原因修改？
@@ -60,13 +89,13 @@ flowchart TD
 4. **全量回归铁律 (Full Regression Gate)**：
    - 任何改动审查通过后，**必须执行全量自动化单元测试与集成测试矩阵**，验证通过率 100% 后方可交付；
    - **例外原则**：除非用户明确下达了“跳过全量测试 / 仅跑某个测试”的指令，否则严禁只跑局部单一测试就草率收工。
-5. **国际化与硬编码字符串检查 (Hardcoded String & i18n Check)**：
+5. **国际化与硬编码字符串检查 (Hardcoded String & i18n Check)**`[Strict Only]`：
    - 严禁在表现层（GUI 窗口、对话框、按钮、状态栏、提示框等任何用户可见区域）中裸写硬编码中/英文字符串（如 `QMessageBox::critical(..., "标题", "文案")`）；
    - 所有面向用户的文案必须强制收敛至国际化字典/翻译表（如 `soeasy::gui::Tr(...)` / `i18n.cpp`），并同步补齐中英文双语字典与参数化占位符（`%1`, `%2`）；
    - 底层引擎、文件系统、数据库的原始英文错误日志若需在界面呈现，必须提供用户友好的双语本地化包装，杜绝直接向 UI 透传未受控的裸报错。
 6. **证据优先审查与交付包 (Evidence-Based Review)**：
    - 面对高吞吐 AI 产出的大段变更，人工与审查者应优先核验**客观运行证据产物（Evidence Bundle）**而非盲目通读数百行语法：
-     - **静态门禁证据**：`run_check.sh --mode=diff`（或 `--mode=all`）与 `check_include_dag.py` 的实际运行摘要（退出码、零违规计数）；
+     - **静态门禁证据**：`run_check.sh --mode=diff --profile=<strict|legacy>`（与新项目 `check_include_dag.py`）的实际运行摘要（退出码、零违规计数）；
      - **运行时与消毒剂证据**：`ctest` 全量测试在 **ASan + UBSan**（并发模块外加 **TSan**）下的实际通过用例数与耗时，及新增分支/属性测试验证结果；
      - **物理/端到端证据**：涉及数据结构优化时提供 `sizeof`/对齐或压测数据；涉及 CLI/服务端/GUI 时提供真实冒烟运行日志、状态码或界面截图。
 
@@ -75,10 +104,10 @@ flowchart TD
 ## 2. 审查报告模板样例
 
 ```markdown
-### 🔍 代码审查报告
+### 🔍 代码审查报告 [档位: strict | legacy]
 
-#### 一、 总体评价 & 验证证据包 (Evidence Bundle)
-- **静态门禁**：`run_check.sh --mode=diff` -> `exit 0` (`format=0, tidy=0, cppcheck=0, redline=0`)；`check_include_dag.py` -> `0 环路/越权`
+#### 一、 总体评价 & 阶段零机械门禁证据 (Phase 0 & Evidence Bundle)
+- **静态门禁**：`run_check.sh --mode=diff --profile=strict` -> `exit 0` (`format=0, tidy=0, cppcheck=0, redline=0, repo=0`)；`check_include_dag.py` -> `0 环路/越权`（若为 `legacy` 档，注明 `format=SKIPPED (legacy)`）
 - **动态测试**：`ctest` (ASan+UBSan) 42/42 通过；并发模块 TSan (`--gtest_repeat=50`) 通过
 - **总体结论**：核心逻辑通过硬门禁，但存在局部圈复杂度过高、职责未分离的坏味道，建议按以下方案分步重构。
 

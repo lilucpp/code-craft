@@ -146,6 +146,48 @@ assert_eq "$RC_STRICT" 1 "严格模式阻断格式/tidy/cppcheck/redline 违规"
 "${SCRIPTS_QUALITY}/run_check.sh" --mode=diff --warn-only --dir="${ZERO_DIR}" >/dev/null 2>&1
 assert_eq $? 0 "--warn-only 老项目放行"
 
+cat << 'EOF' > "${ZERO_DIR}/src/bad.cpp"
+int StyleOnlyFn(int a,int b,int c,int d){return a+b+c+d+42;}
+EOF
+set +e
+"${SCRIPTS_QUALITY}/run_check.sh" --mode=diff --profile=strict --dir="${ZERO_DIR}" >/dev/null 2>&1
+RC_LEGACY_STRICT=$?
+"${SCRIPTS_QUALITY}/run_check.sh" --mode=diff --profile=legacy --dir="${ZERO_DIR}" >/dev/null 2>&1
+RC_LEGACY_OK=$?
+set -e
+assert_eq "$RC_LEGACY_STRICT" 1 "--profile=strict 拦截格式与风格违规"
+assert_eq "$RC_LEGACY_OK" 0 "--profile=legacy 跳过格式与风格/魔法数，放行无逻辑缺陷的旧代码"
+
+cat << 'EOF' > "${ZERO_DIR}/src/bad.cpp"
+int BugFn(const int *ptr,bool cond){if(cond&&ptr==nullptr){return *ptr;}return 0;}
+EOF
+set +e
+"${SCRIPTS_QUALITY}/run_check.sh" --mode=diff --profile=legacy --dir="${ZERO_DIR}" >/dev/null 2>&1
+RC_LEGACY_BUG=$?
+set -e
+assert_eq "$RC_LEGACY_BUG" 1 "--profile=legacy 在免格式下仍阻断空指针解引用/内存缺陷"
+
+mkdir -p "${ZERO_DIR}/scripts"
+cat << 'EOF' > "${ZERO_DIR}/scripts/lint_repo.py"
+import sys
+sys.exit(1 if "--trigger-fail" in " ".join(sys.argv) else 0)
+EOF
+set +e
+"${SCRIPTS_QUALITY}/run_check.sh" --mode=diff --profile=legacy --tool=repo --dir="${ZERO_DIR}" >/dev/null 2>&1
+RC_REPO_HOOK=$?
+set -e
+assert_eq "$RC_REPO_HOOK" 0 "run_check.sh [5/5] 自动调用项目 scripts/lint_repo.py 并透传通过状态"
+cat << 'EOF' > "${ZERO_DIR}/scripts/lint_repo.py"
+import sys
+sys.exit(1)
+EOF
+set +e
+"${SCRIPTS_QUALITY}/run_check.sh" --mode=diff --profile=legacy --tool=repo --dir="${ZERO_DIR}" >/dev/null 2>&1
+RC_REPO_FAIL=$?
+set -e
+assert_eq "$RC_REPO_FAIL" 1 "run_check.sh [5/5] 在 scripts/lint_repo.py 返回非零时阻断"
+rm -rf "${ZERO_DIR}/scripts"
+
 MONO_DIR="${WORK_DIR}/monorepo"
 mkdir -p "${MONO_DIR}/subproj/modules/auth/include/auth" "${MONO_DIR}/subproj/modules/auth/src"
 cp "${REPO_ROOT}/.clang-format" "${REPO_ROOT}/.clang-tidy" "${MONO_DIR}/subproj/"
