@@ -1,77 +1,21 @@
 ---
 name: refactoring
 description: >-
-  Executes safe, behavior-preserving code refactoring using Martin Fowler's 68 standard mechanics.
-  Use when the user requests refactoring code, eliminating code smells, reducing cyclomatic complexity,
-  decoupling classes, or restructuring legacy implementations safely.
-  基于马丁·福勒《重构》68种经典手法的代码安全重构技能。
-  当用户要求对代码进行重构、消除坏味道、降低圈复杂度、解耦模块、或优化现有代码实现时触发。
+  Executes safe, behavior-preserving code refactoring and Clean-Break protocol migrations.
+  Use when refactoring code, eliminating code smells, reducing complexity, or retiring legacy channels.
+  代码安全重构与 Clean-Break 协议迁移技能。当用户要求重构代码、降低复杂度、消除坏味道或下线旧通信通道时触发。
 ---
 
-# 安全代码重构实施指南
+# Safe Refactoring & Clean-Break Protocol
 
-本技能指导如何以安全、标准且严谨的方式，在不改变软件可观察行为的前提下改善其内部架构。
-
----
-
-## 1. 重构铁律：安全第一与测试守护
-
-> “重构前，先检查自己是否有一套可靠的测试机制。这些测试必须有自我检验能力。” —— 马丁·福勒
-
-```mermaid
-flowchart TD
-    A["确定重构目标与坏味道"] --> B["1. 构筑自测试网 / 运行验证 Demo"]
-    B --> C["2. 拆解为微小原子步骤 (Baby Steps)"]
-    C --> D["3. 套用标准重构手法"]
-    D --> E["4. 执行验证：改一步，测试一步"]
-    E -->|失败| F["立即回滚至上一步稳定状态"]
-    E -->|成功| G["是否还有下一个微步?"]
-    G -->|是| C
-    G -->|否| H["整理改动向用户汇报，等待确认"]
-```
-
-### 严谨性操作规范：
-1. **绝不裸奔重构**：若目标代码缺乏单元测试，**必须首先编写测试用例或最小可运行验证 Demo 捕获当前行为**。
-2. **两顶帽子法则 (Two Hats)**：
-   - 戴上“重构”帽子时，**严禁添加新功能或修复潜在隐藏 Bug**，只调整代码结构；
-   - 戴上“添加功能”帽子时，不再做大规模重构。绝不将两者混在一锅粥中。
-3. **微步前进 (Baby Steps)**：
-   - 每次只做一步最小改动（例如提炼一个函数、移动一个字段），改完立即运行测试。如果出错，能立刻定位到最近几十秒内的改动。
-
----
-
-## 2. 核心参考资料库
-
-- [坏味道与重构手法速查映射表](./references/smell_to_refactoring_map.md)：从出现的坏味道快速检索适用的重构手法。
-- [68 种标准重构手法全集手册](./references/refactoring_catalog.md)：涵盖重新组织函数、搬移特性、组织数据、简化条件、简化调用、概括关系六大分类。
-
----
-
-## 3. 标准重构操作范式样例
-
-### 场景：提炼函数 (Extract Method) 与卫语句 (Guard Clauses)
-1. **原状**：30+ 行长函数，包含 3 层嵌套 `if-else`。
-2. **微步 1**：将异常情况改为卫语句提前返回，消除缩进。运行测试，确保结果一致。
-3. **微步 2**：选中无副作用的内部计算逻辑，提炼为私有小函数 `computeSubTotal(...)`。运行测试，确保结果一致。
-4. **微步 3**：用提炼后的函数替换原逻辑。运行测试，验证完毕。
-
----
-
-## 4. 协议与通信通道重构 Clean-Break SOP
-
-在进行 IPC/RPC 通信协议升级（如由自定义 IPC 迁移至 RPC、或数据通道更替）时，严格遵循以下三阶段作业流，杜绝“双轨死代码”：
-
-```mermaid
-flowchart LR
-    A["阶段 1: 契约测试先行<br/>(面向业务行为解耦实现)"] --> B["阶段 2: 原子化切流<br/>(上线新协议通道)"]
-    B --> C["阶段 3: 连根拔起 Clean-Break<br/>(强制执行四步下线审计)"]
-```
-
-### 实施卡点与检查清单 (Decommission Checklist)：
-1. **禁止假重构/伪兜底**：新通道就绪后，严禁保留旧通信层的双写或并行写入逻辑；
-2. **测试解耦**：若旧测试依赖已被淘汰的底层实现细节（如特定共享内存槽位号、临时落盘文件），必须在切流前重构成面向新接口输出与契约的断言；
-3. **四步物理清零门禁**：
-   - **IDL 审计**：清除 `.proto` / `.capnp` 中废弃的数据结构与接口定义；
-   - **参数审计**：清除主子进程命令行与配置文件中的废弃启动参数；
-   - **物理文件删除**：直接 `git rm` 掉旧通信协议的实现文件，移除构建依赖；
-   - **状态跟踪清零**：清除守护进程中维护旧资源生命周期的成员变量与锁。
+1. **Behavior-Preserving Loop (Characterization + Two Hats + Baby Steps)**:
+   - **Never refactor naked**: If tests do not exist, write and run characterization tests (capturing exact boundary/quirk behavior as-is) **before** editing production code.
+   - **Two Hats**: Keep structural refactoring strictly separate from bug fixes or feature additions — preserve 100% of observable behavior (edge cases, rounding/truncation, error codes).
+   - **Baby Steps**: Make one small structural transformation at a time (e.g., Guard Clauses -> Extract Helper -> Deduplicate) and run tests after each step.
+2. **Protocol / Channel Migration Clean-Break SOP** (zero dual-track zombie code):
+   - **Decouple tests first**: Rewrite tests asserting old internal handles/slots/temp files into contract tests on the new interface before cutover.
+   - **Atomic cutover + 4-Step Decommission Audit**:
+     1. **Schema/IDL**: Remove deprecated fields/messages from `.proto` / schemas (keep active wire tags unchanged and add `reserved` for retired tags).
+     2. **CLI/Config**: Remove legacy flags (`--use-legacy-*`) and fallback branches; zero dual-write paths.
+     3. **Physical removal**: Delete obsolete channel `.hpp`/`.cpp` files (`git rm`) and CMake targets/includes.
+     4. **State/Locks**: Remove orphaned daemon locks, slot counters, and cleanup hooks.
