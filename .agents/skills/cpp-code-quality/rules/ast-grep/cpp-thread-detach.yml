@@ -1,0 +1,7 @@
+id: cpp-thread-detach
+language: Cpp
+severity: error
+message: "禁止调用 thread::detach() 脱离生命周期管控，请使用 RAII joining_thread / std::jthread 并显式 join"
+rule:
+  kind: call_expression
+  pattern: $TH.detach()

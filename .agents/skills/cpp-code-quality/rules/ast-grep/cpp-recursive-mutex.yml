@@ -1,0 +1,14 @@
+id: cpp-recursive-mutex
+language: Cpp
+severity: error
+message: "禁用递归锁 (std::recursive_mutex / recursive_timed_mutex)，防止掩盖持锁重入修改状态的设计缺陷；内部方法请沉降为 *_Unlocked"
+rule:
+  any:
+    - kind: qualified_identifier
+      regex: '^(?:std\s*::\s*)?recursive(?:_timed)?_mutex$'
+    - all:
+        - kind: type_identifier
+          regex: '^recursive(?:_timed)?_mutex$'
+        - not:
+            inside:
+              kind: qualified_identifier

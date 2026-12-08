@@ -3,3 +3,6 @@ set bind-root false
 
 # Semantic AST Matcher 1: Disallow dangerous C process/shell execution calls
 match callExpr(callee(functionDecl(hasAnyName("::system", "std::system", "::popen", "::fork", "::vfork")).bind("fn"))).bind("semantic_banned_process_call")
+
+# Semantic AST Matcher 2: Disallow overloading short-circuit logical operators && / ||
+match functionDecl(hasAnyName("operator&&", "operator||"), unless(isExpansionInSystemHeader())).bind("semantic_shortcircuit_overload")

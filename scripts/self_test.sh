@@ -94,6 +94,8 @@ for md in md_files:
         resolved = os.path.normpath(os.path.join(base, target))
         assert os.path.exists(resolved), f"Broken link in {md}: {target} -> {resolved}"
 PY
+# Validate skill metadata, links, and reference depth via scripts/lint_repo.py
+python3 "${REPO_ROOT}/scripts/lint_repo.py" --root "${REPO_ROOT}" >/dev/null
 echo "  ✅ [PASS] 脚本语法、Skill Frontmatter 与全仓 Markdown 链接校验通过"
 PASS_COUNT=$((PASS_COUNT + 1))
 
@@ -281,9 +283,23 @@ int Clean(const CustomRng &rng) {
   std::error_code ec2;
   const bool still_exists = std::filesystem::exists(p, ec2);
   if (!ec2 && !still_exists) return -1;
+  std::error_code ec3;
+  const bool inline_ok = std::filesystem::exists(p, ec3) && !ec3;
+  if (!inline_ok) return -1;
+  std::vector<int> ok_vec;
+  uint32_t count = 4;
+  if (count <= doc.size()) {
+    ok_vec.reserve(count);
+  }
   const std::size_t offset = 1;
   const std::size_t len = 2;
-  if (len > doc.size() - offset) return -1;
+  if (offset > doc.size() || len > doc.size() - offset) return -1;
+  std::mutex ok_mtx;
+  std::condition_variable ok_cv;
+  std::unique_lock<std::mutex> ok_lk(ok_mtx);
+  ok_cv.wait(ok_lk, [] { return true; });
+  char session_id[16]{};
+  explicit_bzero(session_id, sizeof(session_id));
   return spaced_arrow + n + static_cast<int>(doc.size()) + (raw[0] != '\0') + (p[0] != '\0') + (home_ok[0] != '\0') + (home_skip[0] != '\0');
 }
 EOF
@@ -323,8 +339,25 @@ void Bad(const char *s, int factor) {
   if (!std::filesystem::exists(p, fs_ec)) {
     return;
   }
+  struct ShortCircuit {
+    bool operator&&(const ShortCircuit &) const { return true; }
+  };
+  std::condition_variable bare_cv;
+  std::unique_lock<std::mutex> bare_lk;
+  bare_cv.wait(bare_lk);
+  std::recursive_mutex rec_mtx;
+  std::thread detached_t;
+  detached_t.detach();
+  std::size_t offset = 1, len = 2, total_sz = 3;
+  if (offset + len > total_sz) return;
+  char secret_token[16]{};
+  std::memset(secret_token, 0, sizeof(secret_token));
+  std::vector<int> oom_vec;
+  uint32_t count = 100;
+  oom_vec.reserve(count);
   (void)p;
   (void)sh;
+  (void)rec_mtx;
 }
 EOF
 set +e
@@ -335,7 +368,7 @@ RC_SG_UI_BAD=$?
 set -e
 assert_eq "$RC_SG_BAD" 1 "ast-grep 检出 C++ 结构反例阻断"
 assert_eq "$RC_SG_UI_BAD" 1 "ast-grep UI i18n 检出硬编码中文阻断"
-for expected_rule in "cpp-banned-c-api" "cpp-swallowed-catch" "cpp-fragile-cwd-path" "cpp-ignored-fs-error-code" "cpp-sort-negated-less" "cpp-posix-shell-redirect" "cpp-qcollator-chinese"; do
+for expected_rule in "cpp-banned-c-api" "cpp-swallowed-catch" "cpp-fragile-cwd-path" "cpp-ignored-fs-error-code" "cpp-sort-negated-less" "cpp-posix-shell-redirect" "cpp-qcollator-chinese" "cpp-bare-cv-wait" "cpp-recursive-mutex" "cpp-thread-detach" "cpp-operator-shortcircuit-overload" "cpp-addition-bounds-overflow" "cpp-unsafe-secret-memset" "cpp-unbounded-reserve"; do
   if ! printf '%s' "$SG_OUT" | grep -q "$expected_rule"; then
     echo "❌ [FAIL] ast-grep 未匹配预期规则: ${expected_rule}" >&2
     exit 1
@@ -345,7 +378,7 @@ if ! printf '%s' "$SG_UI_OUT" | grep -q "cpp-ui-hardcoded-text"; then
   echo "❌ [FAIL] ast-grep UI 未匹配预期规则: cpp-ui-hardcoded-text" >&2
   exit 1
 fi
-echo "  ✅ [PASS] ast-grep 8 类声明式规则 (含 UI/排序/跨平台/fs_ec) 全部精准命中"
+echo "  ✅ [PASS] ast-grep 14 类声明式规则 (含并发/溢出/运算符/安全擦除) 全部精准命中"
 PASS_COUNT=$((PASS_COUNT + 1))
 
 cat << 'EOF' > "${RED_DIR}/privacy_bad.cpp"
@@ -360,6 +393,7 @@ assert_eq "$RC_GL_BAD" 1 "gitleaks 检出本机真实用户目录与 _gen_word �
 
 cat << 'EOF' > "${RED_DIR}/query_bad.cpp"
 #include <cstdlib>
+struct BadOp { bool operator&&(const BadOp &) const { return true; } };
 void QBad() { std::system("ls"); }
 EOF
 cat << 'EOF' > "${RED_DIR}/query_ok.cpp"

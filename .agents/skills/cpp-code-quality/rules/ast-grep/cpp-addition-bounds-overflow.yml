@@ -1,0 +1,16 @@
+id: cpp-addition-bounds-overflow
+language: Cpp
+severity: error
+message: "禁止使用加法 `offset + len > size` 做越界检查（存在整数溢出回绕风险），请改用减法 `offset > size || len > size - offset`"
+rule:
+  kind: binary_expression
+  any:
+    - pattern: $OFF + $LEN > $SZ
+    - pattern: $OFF + $LEN >= $SZ
+constraints:
+  OFF:
+    kind: identifier
+    regex: '(?i)(?:^|_)(?:off|offset|pos|start|begin|idx)(?:_|$)'
+  LEN:
+    kind: identifier
+    regex: '(?i)(?:^|_)(?:len|length|size|sz|count|bytes|n)(?:_|$)'

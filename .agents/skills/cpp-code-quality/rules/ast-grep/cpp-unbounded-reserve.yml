@@ -1,0 +1,26 @@
+id: cpp-unbounded-reserve
+language: Cpp
+severity: error
+message: "反序列化/解析前调用 reserve($CNT) 未做物理上界校验，恶意超大 count 可触发 OOM 崩溃；请先用 if 校验 count <= remaining_bytes / min_record_bytes"
+rule:
+  kind: call_expression
+  pattern: $VEC.reserve($CNT)
+  inside:
+    kind: function_definition
+    stopBy: end
+    not:
+      has:
+        any:
+          - kind: if_statement
+            has:
+              field: condition
+              has:
+                kind: identifier
+                pattern: $CNT
+                stopBy: end
+          - pattern: std::min($$$)
+        stopBy: end
+constraints:
+  CNT:
+    kind: identifier
+    regex: '(?i)^(?:count|cnt|entry_count|record_count|num_entries|item_count|total_count)$'

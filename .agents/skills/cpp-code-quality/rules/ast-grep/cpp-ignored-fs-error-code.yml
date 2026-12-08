@@ -28,6 +28,8 @@ rule:
               kind: identifier
               pattern: $EC
               stopBy: end
+          - kind: unary_expression
+            pattern: '!$EC'
           - pattern: $EC.value()
           - pattern: $EC.message()
         stopBy: end

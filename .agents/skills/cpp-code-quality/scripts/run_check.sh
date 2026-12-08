@@ -15,6 +15,7 @@ WARN_ONLY=false    # true: 仅扫描汇报不阻断 (exit 0)；false: 严格门�
 CHECK_UI_I18N=false # 是否开启表现层硬编码中文字符串校验
 TOOL="all"         # all, format, tidy, cppcheck, ast-grep, gitleaks, query, repo
 CPP_STD="c++17"    # 默认 C++ 标准 (无 compile_commands.json 时生效)
+CPP_STD_EXPLICIT=false
 TARGET_DIR="."
 CUSTOM_BUILD_DIR=""
 CUSTOM_DIFF_BASE=""
@@ -46,7 +47,7 @@ for arg in "$@"; do
     --fix)             DO_FIX=true ;;
     --warn-only)       WARN_ONLY=true ;;
     --check-ui-i18n)   CHECK_UI_I18N=true ;;
-    --std=*)           CPP_STD="${arg#*=}" ;;
+    --std=*)           CPP_STD="${arg#*=}"; CPP_STD_EXPLICIT=true ;;
     --build-dir=*)     CUSTOM_BUILD_DIR="${arg#*=}" ;;
     --tool=*)          TOOL="${arg#*=}" ;;
     --dir=*)           TARGET_DIR="${arg#*=}" ;;
@@ -67,6 +68,14 @@ esac
 
 CALLER_PWD="$PWD"
 cd "$TARGET_DIR"
+
+if [ "$CPP_STD_EXPLICIT" = false ] && [ -f "CMakeLists.txt" ]; then
+  if grep -qE 'CMAKE_CXX_STANDARD\s+20' CMakeLists.txt 2>/dev/null; then
+    CPP_STD="c++20"
+  elif grep -qE 'CMAKE_CXX_STANDARD\s+23' CMakeLists.txt 2>/dev/null; then
+    CPP_STD="c++23"
+  fi
+fi
 
 GATE_LABEL="严格门禁(阻塞)"
 if [ "$WARN_ONLY" = true ]; then

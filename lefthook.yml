@@ -30,3 +30,6 @@ pre-commit:
 
     gitleaks-privacy:
       run: gitleaks git -l warn --staged --no-banner --redact --config .agents/skills/cpp-code-quality/rules/gitleaks-privacy.toml
+
+    repo-skill-lint:
+      run: python3 scripts/lint_repo.py

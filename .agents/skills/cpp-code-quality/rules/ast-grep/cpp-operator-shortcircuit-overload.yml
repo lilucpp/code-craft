@@ -1,0 +1,7 @@
+id: cpp-operator-shortcircuit-overload
+language: Cpp
+severity: error
+message: "禁止重载 operator&& 或 operator||（剥夺语言级短路求值与求值顺序保证）"
+rule:
+  kind: operator_name
+  regex: '^operator\s*(?:&&|\|\|)$'

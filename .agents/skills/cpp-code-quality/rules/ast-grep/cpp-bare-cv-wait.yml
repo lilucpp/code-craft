@@ -1,0 +1,11 @@
+id: cpp-bare-cv-wait
+language: Cpp
+severity: error
+message: "condition_variable::wait() 必须传入谓词 Lambda (如 cv.wait(lk, [&]{ return ready; }))，防止伪唤醒与信号丢失"
+rule:
+  kind: call_expression
+  pattern: $CV.wait($LK)
+constraints:
+  CV:
+    kind: identifier
+    regex: '(?i)(cv|cond|cond_var|condition)'
