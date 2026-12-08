@@ -1,76 +1,18 @@
 ---
 name: code-design
 description: >-
-  Guides package topology, object-oriented modeling, interface contracts, and evolutionary software design.
-  Use when designing new modules, defining class/interface hierarchies, applying SOLID/package principles
-  (CCP, CRP, ADP, OCP, ISP, DbC), or evaluating architecture trade-offs.
-  基于组件原则与面向对象契约的架构设计与模块建模技能。
-  当用户要求设计新模块、定义类与接口结构、进行面向对象建模、或者评估方案架构合理性时触发。
+  Guides module boundaries (CCP/CRP/ADP), interface contracts (OCP/ISP/DbC), and buy-vs-build decisions.
+  Use when designing modules, defining interfaces, or checking architectural coupling.
+  基于组件原则与契约式设计的模块划分与架构决策技能。当用户要求设计新模块、划分包边界或评估架构耦合度时触发。
 ---
 
-# 面向对象与演进式架构设计指南
+# Code Design
 
-本技能融合马丁·福勒的**演进式设计 (Evolutionary Design)**、Uncle Bob 的**组件架构原则**与酷壳（陈皓）高阶设计心法，指导系统在中观（包与组件）与微观（类与接口）维度的结构设计与建模。
-
----
-
-## 1. 核心设计哲学：分层演进与契约解耦
-
-```mermaid
-flowchart TD
-    A["业务与技术需求输入"] --> Z["阶段零：行业最佳实践调研与三方库前置选型"]
-    Z --> B["阶段一：包与组件拓扑划分"]
-    B --> C["阶段二：类与接口契约设计"]
-    C --> D["阶段三：演进式实现与简单设计"]
-
-    Z --> Z1["行业对标：检索工业界标杆方案与RFC权威实践"]
-    Z --> Z2["成熟库优先：评估开源成熟库活跃度、协议与依赖树"]
-    Z --> Z3["造轮子论证：若特化自研必须给出技术对比与决策依据"]
-
-    B --> B1["CCP 共同封闭：因同种原因变化的类放同一个包"]
-    B --> B2["CRP 共同重用：不一起重用的类果断剥离"]
-    B --> B3["ADP 无环依赖：依赖拓扑严格保持有向无环图 DAG"]
-
-    C --> C1["OCP 开闭原则：以策略与多态实现扩展开放、修改封闭"]
-    C --> C2["ISP 接口隔离：按调用角色定义精细的瘦接口"]
-    C --> C3["DbC 契约式设计：前置条件、后置承诺与内部不变式"]
-    C --> C4["SoC 关注点分离：业务流转与横切技术关注点解耦"]
-
-    D --> D1["组合优于继承：委托代替脆弱继承"]
-    D --> D2["CoC 惯例优于配置：遵循公认约定，消除配置冗余"]
-    D --> D3["简单设计四原则：通过测试、消除重复、意图明确、元素最少"]
-```
-
----
-
-## 2. 架构设计核心流程
-
-### 阶段零：行业最佳实践调研与三方库选型（Pre-flight & Buy vs. Build）
-1. **行业标准检索**：面对通用工程领域（如连接池、线程池、缓存、网络、编解码、进程管理、日志等），必须优先检索业界工业级成熟实现与官方架构指南，严禁凭空盲目构想。
-2. **三方库成熟度评估**：严格遵循三方库优先原则。优先搜索业界成熟、轻量小而美的库（轻量 Header-only 优先），评估其协议、活跃度及依赖树复杂度；涉及重型依赖需主动评估引入成本。
-3. **特化决策论证（Buy vs. Build Trade-off）**：
-   - 若成熟库可直接满足需求，严禁重复造轮子；
-   - 若因系统底层特殊约束（如本项目中 `sqlite3mc` 多加密扩展鉴权时序、连接绑定的 FTS5 自定义结巴分词模块注册等）无法直接采用通用黑盒三方库，**必须在方案中清晰说明行业库对比现状、无法直接复用的硬性原因及轻量自研设计依据**，形成“调研-对比-决策”闭环。
-
-### 阶段一：包与组件拓扑划分（中观架构）
-1. **防霰弹式修改（CCP 共同封闭）**：将概念紧密、大概率因同一类业务变更而同时修改的类聚集在同一个包内。
-2. **包瘦身与依赖隔离（CRP 共同重用）**：如果包内某些工具类/辅助类没有被一起重用，果断抽取到独立的细粒度子包。
-3. **物理边界与无环验证（ADP + CMake + Include DAG）**：
-   - **CMake 目标可见性隔离**：模块公开头文件放 `include/<mod>/`（`PUBLIC`），内部实现隔离在 `src/` / `detail/`（`PRIVATE`），从编译器搜索路径物理封死跨模块偷引；
-   - **自动化 DAG 门禁**：存在环路（`A -> B -> C -> A`）时必须通过**依赖倒置 (DIP)** 或**提取公共抽象包**解环，并运行 [check_include_dag.py](./scripts/check_include_dag.py) 校验无环与分层边界（配合可选 `.arch-boundaries.json`）。
-- 详见：[包与组件划分设计原则](./references/component_and_package.md)
-
-### 阶段二：类与接口契约定义（微观模型）
-1. **接口精简与隔离（ISP）**：从调用方的角色定义接口（Role Interface），避免大而全的胖接口。
-2. **扩展开放与修改封闭（OCP）**：预判多变业务逻辑，提取为 Strategy 接口，核心调度代码不再频繁改动。
-3. **契约化约束（DbC）**：
-   - **前置条件**：明确入参校验边界，不满足直接 Fail-Fast；
-   - **后置条件**：明确输出状态承诺（如非空集合）；
-   - **状态不变式**：维持核心领域状态合法性。
-- 详见：[接口契约与高级设计原则](./references/interface_and_contract.md)
-
-### 阶段三：演进式落地与简单设计
-1. **拒绝 BDUF（过度预先设计）**：遵循 YAGNI，只设计当前必须的抽象，消除“夸夸其谈未来性”。
-2. **关系抉择**：严格推行“组合优于继承”，通过“隐藏委托”遵守迪米特法则。
-3. **惯例优于配置（CoC）**：遵循主流工程目录与命名约定，避免海量冗余配置文件。
-- 详见：[面向对象设计准则深度解析](./references/design_principles.md)
+1. **Buy vs. Build First**: Before writing custom transport, parsing, or infra code, compare mature C++ OSS libraries (e.g. `libcurl`, `cpr`, `cpp-httplib`, `nlohmann_json`, `RapidJSON`, `spdlog`) vs. custom implementation with explicit trade-offs (and document why if sandbox/constraints require a custom fallback).
+2. **CMake Physical Boundary Isolation**:
+   - Place public headers in `modules/<mod>/include/<mod>/` (`PUBLIC`) and private implementation/detail headers in `modules/<mod>/src/` or `modules/<mod>/src/detail/` (`PRIVATE`).
+   - Never use global `include_directories()` or expose `src/`/`detail/` as `PUBLIC`; `domain` must only link `core` (invert cross-layer dependencies via thin interfaces in `domain`/`core` implemented by `infra`).
+3. **Contracts & Minimal Surface**:
+   - Enforce fail-fast DbC preconditions (`Result<T>`) and thin role-based interfaces (ISP); do not add unrequested convenience accessors/methods (e.g. unused `Name()`, `Count()`) or speculative abstractions (YAGNI).
+   - Verify topology with:
+     `python3 ./.agents/skills/code-design/scripts/check_include_dag.py --root .`
