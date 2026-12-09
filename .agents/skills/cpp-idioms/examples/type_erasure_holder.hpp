@@ -3,119 +3,104 @@
 #include <iostream>
 #include <memory>
 #include <string>
+#include <type_traits>
 #include <utility>
-#include <vector>
 
 namespace cpp_idioms {
 
 /**
- * @brief Non-intrusive polymorphic wrapper implementing the Type Erasure Idiom.
- * 
- * Demonstrates:
- * 1. Full value semantics (copyable, movable, regular class).
- * 2. Non-intrusive duck-typing: Any type with a `draw() const` method can be stored.
- * 3. Heterogeneous container storage without leaking pointers or requiring base inheritance.
+ * @brief Non-intrusive polymorphic wrapper implementing Type Erasure (C++20).
  */
 class AnyDrawable {
-public:
-    // Templated constructor accepting any compatible type
-    template <typename T>
-        requires (!std::is_same_v<std::decay_t<T>, AnyDrawable>)
-    explicit AnyDrawable(T value)
-        : concept_(std::make_unique<Model<T>>(std::move(value))) {}
+ public:
+  template <typename T>
+    requires(!std::is_same_v<std::decay_t<T>, AnyDrawable>)
+  explicit AnyDrawable(T value) : concept_(std::make_unique<Model<T>>(std::move(value))) {}
 
-    // Copy Constructor via Virtual Clone Idiom
-    AnyDrawable(const AnyDrawable& other)
-        : concept_(other.concept_ ? other.concept_->clone() : nullptr) {}
+  AnyDrawable(const AnyDrawable &other) : concept_(other.concept_ ? other.concept_->clone() : nullptr) {}
 
-    // Move Constructor
-    AnyDrawable(AnyDrawable&& other) noexcept = default;
-
-    // Unified Assignment Operator (Copy-and-Swap idiom)
-    AnyDrawable& operator=(AnyDrawable other) noexcept {
-        concept_ = std::move(other.concept_);
-        return *this;
+  AnyDrawable &operator=(const AnyDrawable &other) {
+    if (this != &other) {
+      concept_ = other.concept_ ? other.concept_->clone() : nullptr;
     }
+    return *this;
+  }
 
-    ~AnyDrawable() = default;
+  AnyDrawable(AnyDrawable &&other) noexcept = default;
+  AnyDrawable &operator=(AnyDrawable &&other) noexcept = default;
+  ~AnyDrawable() = default;
 
-    // Public domain interface
-    void draw() const {
-        if (concept_) {
-            concept_->do_draw();
-        }
+  void draw() const {
+    if (concept_) {
+      concept_->do_draw();
     }
+  }
 
-    [[nodiscard]] explicit operator bool() const noexcept {
-        return concept_ != nullptr;
-    }
+  [[nodiscard]] explicit operator bool() const noexcept { return concept_ != nullptr; }
 
-private:
-    // Tier 1: Internal Abstract Concept
-    struct Concept {
-        virtual ~Concept() = default;
-        virtual void do_draw() const = 0;
-        virtual std::unique_ptr<Concept> clone() const = 0;
-    };
+ private:
+  class Concept {
+   public:
+    Concept() = default;
+    Concept(const Concept &) = delete;
+    Concept &operator=(const Concept &) = delete;
+    Concept(Concept &&) = delete;
+    Concept &operator=(Concept &&) = delete;
+    virtual ~Concept() = default;
 
-    // Tier 2: Templated Model holding concrete instance by value
-    template <typename T>
-    struct Model final : Concept {
-        T value_;
+    virtual void do_draw() const = 0;
+    [[nodiscard]] virtual std::unique_ptr<Concept> clone() const = 0;
+  };
 
-        explicit Model(T val) : value_(std::move(val)) {}
+  template <typename T>
+  class Model final : public Concept {
+   public:
+    explicit Model(T val) : value_(std::move(val)) {}
 
-        void do_draw() const override {
-            // Duck-typing requirement: value_ must have .draw()
-            value_.draw();
-        }
+    void do_draw() const override { value_.draw(); }
 
-        std::unique_ptr<Concept> clone() const override {
-            return std::make_unique<Model<T>>(value_);
-        }
-    };
+    [[nodiscard]] std::unique_ptr<Concept> clone() const override { return std::make_unique<Model<T>>(value_); }
 
-    // Tier 3: Storage
-    std::unique_ptr<Concept> concept_;
+   private:
+    T value_;
+  };
+
+  std::unique_ptr<Concept> concept_;
 };
 
-// --- Test types with completely unrelated hierarchies ---
-
 class Circle {
-public:
-    explicit Circle(double radius) : radius_(radius) {}
+ public:
+  explicit Circle(double radius) : radius_(radius) {}
 
-    void draw() const {
-        std::cout << "Drawing Circle with radius: " << radius_ << '\n';
-    }
+  void draw() const { std::cout << "Drawing Circle with radius: " << radius_ << '\n'; }
 
-private:
-    double radius_;
+ private:
+  double radius_;
+};
+
+struct Dimensions {
+  double width;
+  double height;
 };
 
 class Rectangle {
-public:
-    Rectangle(double w, double h) : width_(w), height_(h) {}
+ public:
+  explicit Rectangle(Dimensions dims) : dims_(dims) {}
 
-    void draw() const {
-        std::cout << "Drawing Rectangle: " << width_ << " x " << height_ << '\n';
-    }
+  void draw() const { std::cout << "Drawing Rectangle: " << dims_.width << " x " << dims_.height << '\n'; }
 
-private:
-    double width_;
-    double height_;
+ private:
+  Dimensions dims_;
 };
 
 class TextLabel {
-public:
-    explicit TextLabel(std::string text) : text_(std::move(text)) {}
+ public:
+  explicit TextLabel(std::string text) : text_(std::move(text)) {}
 
-    void draw() const {
-        std::cout << "Rendering TextLabel: \"" << text_ << "\"\n";
-    }
+  void draw() const { std::cout << "Rendering TextLabel: \"" << text_ << "\"\n"; }
 
-private:
-    std::string text_;
+ private:
+  std::string text_;
 };
 
-} // namespace cpp_idioms
+}  // namespace cpp_idioms
