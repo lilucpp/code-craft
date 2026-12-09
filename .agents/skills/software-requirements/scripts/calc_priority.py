@@ -17,8 +17,12 @@ import csv
 import argparse
 
 def calculate_priorities(items, w_benefit=2.0, w_penalty=1.0, w_cost=1.0, w_risk=0.5):
+    if not items:
+        raise ValueError("Input feature list is empty.")
+
     # Calculate Total Value for each item
-    for item in items:
+    for idx, item in enumerate(items, 1):
+        item['name'] = item.get('name') or item.get('title') or item.get('id') or f"Item-{idx}"
         b = float(item['benefit'])
         p = float(item['penalty'])
         item['total_val'] = (b * w_benefit) + (p * w_penalty)

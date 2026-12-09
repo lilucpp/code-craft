@@ -56,7 +56,7 @@ SMELL_RULES: List[SmellRule] = [
     # 5. Non-Enforceable Modal Verbs
     SmellRule(
         "SMELL-05", "含糊情态动词 (Ambiguous Modal Verbs)",
-        re.compile(r'\b(should|would|might|could|ought to)\b|应该|最好|尽量|需', re.I),
+        re.compile(r'\b(should|would|might|could|ought to)\b|应该|最好|尽量', re.I),
         "使用 'should' / '应该' 带有协商与非强制色彩，导致交付边界产生纠纷。",
         "强制功能统一使用 '系统应 (shall)'；可选合法权利使用 '用户可 (may)'。",
         "WARNING"
@@ -64,7 +64,7 @@ SMELL_RULES: List[SmellRule] = [
     # 6. Ambiguous Connectors
     SmellRule(
         "SMELL-06", "歧义连词与斜杠 (Ambiguous Conjunctions)",
-        re.compile(r'\b(and/or)\b|和/或|/ (?![\w/])', re.I),
+        re.compile(r'\b(and/or)\b|和/或', re.I),
         "'and/or' 或斜杠让读者自行猜测是并集、交集还是三者皆可。",
         "拆解为独立的明晰陈述，明确是单独 A、单独 B 还是 A 与 B 联合输入。",
         "WARNING"
@@ -108,10 +108,13 @@ def scan_file(file_path: str):
     with open(file_path, "r", encoding="utf-8", errors="ignore") as f:
         lines = f.readlines()
 
+    in_fence = False
     for line_idx, line in enumerate(lines, 1):
         line_clean = line.strip()
-        # Skip pure code block markers or empty lines
-        if not line_clean or line_clean.startswith("```") or line_clean.startswith("#"):
+        if line_clean.startswith("```"):
+            in_fence = not in_fence
+            continue
+        if in_fence or not line_clean or line_clean.startswith("#"):
             continue
 
         for rule in SMELL_RULES:
