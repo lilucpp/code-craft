@@ -2,105 +2,97 @@
 
 #include <atomic>
 #include <memory>
-#include <optional>
 
 namespace cpp_concurrency {
 
 /**
- * @brief Lock-free concurrent stack with split reference counting.
- * 
- * Based on Chapter 7 of "C++ Concurrency in Action" (Anthony Williams).
- * 
- * Features:
- * 1. True lock-free execution (uses atomic compare_exchange_weak).
- * 2. Solves the Memory Reclamation Problem: internal count + external count
- *    ensures that a node is freed ONLY when no concurrent reader holds a reference.
- * 3. Exception-safe design: data is stored via std::shared_ptr to avoid throwing in pop().
- * 
- * Note on 64-bit platforms:
- * CountedNodePtr is 16 bytes; 128-bit atomics require linking with `-latomic` on GCC/Clang.
+ * @brief Lock-free-style concurrent stack with split reference counting (C++17).
+ * Note: 16-byte `std::atomic<CountedNodePtr>` requires `-latomic` and is NOT `is_always_lock_free`
+ * on GCC x86-64 (falls back to libatomic sharded locks). For true hardware lock-freedom, prefer
+ * single-word tagged pointers or Hazard Pointers (`std::atomic<Node*>`).
  */
 template <typename T>
 class LockFreeStack {
-private:
-    struct Node;
+ public:
+  LockFreeStack() { head_.store(CountedNodePtr{0, nullptr}, std::memory_order_relaxed); }
 
-    struct CountedNodePtr {
-        int external_count{0};
-        Node* ptr{nullptr};
-    };
+  ~LockFreeStack() {
+    while (pop()) {
+    }
+  }
 
-    struct Node {
-        std::shared_ptr<T> data;
-        std::atomic<int> internal_count{0};
-        CountedNodePtr next;
+  LockFreeStack(const LockFreeStack &) = delete;
+  LockFreeStack &operator=(const LockFreeStack &) = delete;
+  LockFreeStack(LockFreeStack &&) = delete;
+  LockFreeStack &operator=(LockFreeStack &&) = delete;
 
-        explicit Node(T const& data_)
-            : data(std::make_shared<T>(data_)) {}
-    };
+  void push(const T &data) {
+    auto node_owner = std::make_unique<Node>(std::make_shared<T>(data));
+    const CountedNodePtr new_node{1, node_owner.get()};
+    new_node.ptr->next_ = head_.load(std::memory_order_relaxed);
 
-    std::atomic<CountedNodePtr> head_;
+    while (!head_.compare_exchange_weak(new_node.ptr->next_, new_node, std::memory_order_release,
+                                        std::memory_order_relaxed)) {
+    }
+    node_owner.release();
+  }
 
-    void increase_head_count(CountedNodePtr& old_counter) {
-        CountedNodePtr new_counter;
-        do {
-            new_counter = old_counter;
-            ++new_counter.external_count;
-        } while (!head_.compare_exchange_strong(old_counter, new_counter,
-                                                std::memory_order_acquire,
-                                                std::memory_order_relaxed));
+  std::shared_ptr<T> pop() {
+    CountedNodePtr old_head = head_.load(std::memory_order_relaxed);
+    for (;;) {
+      if (!increase_head_count(old_head)) {
+        return {};
+      }
+      Node *const ptr = old_head.ptr;
+      if (head_.compare_exchange_strong(old_head, ptr->next_, std::memory_order_relaxed)) {
+        std::shared_ptr<T> res;
+        res.swap(ptr->data_);
+        release_ref(ptr, old_head.external_count - 2);
+        return res;
+      }
+      release_ref(ptr, -1);
+    }
+  }
+
+ private:
+  class Node;
+
+  struct CountedNodePtr {
+    int external_count{0};
+    Node *ptr{nullptr};
+  };
+
+  class Node {
+   public:
+    explicit Node(std::shared_ptr<T> item) : data_(std::move(item)) {}
+
+   private:
+    friend class LockFreeStack;
+    std::shared_ptr<T> data_;
+    std::atomic<int> internal_count_{0};
+    CountedNodePtr next_;
+  };
+
+  std::atomic<CountedNodePtr> head_;
+
+  static void release_ref(Node *ptr, int delta) {
+    if (ptr->internal_count_.fetch_add(delta, std::memory_order_acq_rel) == -delta) {
+      delete ptr;
+    }
+  }
+
+  bool increase_head_count(CountedNodePtr &old_counter) {
+    while (old_counter.ptr != nullptr) {
+      CountedNodePtr new_counter = old_counter;
+      ++new_counter.external_count;
+      if (head_.compare_exchange_strong(old_counter, new_counter, std::memory_order_acquire,
+                                        std::memory_order_relaxed)) {
         old_counter.external_count = new_counter.external_count;
+        return true;
+      }
     }
-
-public:
-    LockFreeStack() {
-        head_.store(CountedNodePtr{0, nullptr}, std::memory_order_relaxed);
-    }
-
-    ~LockFreeStack() {
-        while (pop()) {}
-    }
-
-    LockFreeStack(const LockFreeStack&) = delete;
-    LockFreeStack& operator=(const LockFreeStack&) = delete;
-
-    void push(T const& data) {
-        CountedNodePtr new_node;
-        new_node.ptr = new Node(data);
-        new_node.external_count = 1;
-        new_node.ptr->next = head_.load(std::memory_order_relaxed);
-
-        while (!head_.compare_exchange_weak(new_node.ptr->next, new_node,
-                                            std::memory_order_release,
-                                            std::memory_order_relaxed));
-    }
-
-    std::shared_ptr<T> pop() {
-        CountedNodePtr old_head = head_.load(std::memory_order_relaxed);
-        for (;;) {
-            increase_head_count(old_head);
-            Node* const ptr = old_head.ptr;
-            if (!ptr) {
-                return std::shared_ptr<T>();
-            }
-
-            if (head_.compare_exchange_strong(old_head, ptr->next,
-                                              std::memory_order_relaxed)) {
-                std::shared_ptr<T> res;
-                res.swap(ptr->data);
-
-                int const count_increase = old_head.external_count - 2;
-                if (ptr->internal_count.fetch_add(count_increase,
-                                                  std::memory_order_release) == -count_increase) {
-                    delete ptr;
-                }
-                return res;
-            } else if (ptr->internal_count.fetch_sub(1, std::memory_order_relaxed) == 1) {
-                ptr->internal_count.load(std::memory_order_acquire);
-                delete ptr;
-            }
-        }
-    }
+    return false;
+  }
 };
 
-} // namespace cpp_concurrency
+}  // namespace cpp_concurrency
