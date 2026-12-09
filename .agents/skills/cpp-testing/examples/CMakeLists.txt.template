@@ -9,12 +9,15 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 option(BUILD_TESTING "Build unit tests" ON)
 option(ENABLE_SANITIZERS "Enable AddressSanitizer & UBSan" ON)
 option(ENABLE_TSAN "Enable ThreadSanitizer (mutually exclusive with ASan/UBSan)" OFF)
-option(ENABLE_COVERAGE "Enable code coverage flags" OFF)
+option(ENABLE_COVERAGE "Enable code coverage flags (run with -DENABLE_SANITIZERS=OFF)" OFF)
 option(ENABLE_RAPIDCHECK "Enable RapidCheck property-based testing" OFF)
 option(ENABLE_FUZZER "Enable Clang libFuzzer targets (Clang only)" OFF)
 
 if(ENABLE_SANITIZERS AND ENABLE_TSAN)
     message(FATAL_ERROR "ENABLE_SANITIZERS (ASan) and ENABLE_TSAN cannot be enabled simultaneously.")
+endif()
+if(ENABLE_COVERAGE AND (ENABLE_SANITIZERS OR ENABLE_TSAN))
+    message(FATAL_ERROR "Pass -DENABLE_SANITIZERS=OFF -DENABLE_TSAN=OFF when enabling ENABLE_COVERAGE.")
 endif()
 
 # --- 2. Sanitizers Configuration ---
@@ -34,32 +37,36 @@ elseif(ENABLE_TSAN AND CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
 endif()
 
 # --- 3. Code Coverage Configuration ---
-if(ENABLE_COVERAGE AND CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+if(ENABLE_COVERAGE AND CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
     message(STATUS "[Coverage] Code coverage flags ENABLED")
     add_compile_options(--coverage -O0 -g)
     add_link_options(--coverage)
 endif()
 
-# --- 4. GoogleTest & Optional RapidCheck via FetchContent ---
+# --- 4. GoogleTest (Offline-First) & Optional RapidCheck ---
 if(BUILD_TESTING)
     enable_testing()
 
-    include(FetchContent)
-    FetchContent_Declare(
-        googletest
-        GIT_REPOSITORY https://github.com/google/googletest.git
-        GIT_TAG        v1.14.0
-    )
-    set(gtest_force_shared_crt ON CACHE BOOL "" FORCE)
-    set(INSTALL_GTEST OFF CACHE BOOL "" FORCE)
-    FetchContent_MakeAvailable(googletest)
+    find_package(GTest QUIET)
+    if(NOT GTest_FOUND)
+        include(FetchContent)
+        FetchContent_Declare(
+            googletest
+            GIT_REPOSITORY https://github.com/google/googletest.git
+            GIT_TAG        v1.14.0
+        )
+        set(gtest_force_shared_crt ON CACHE BOOL "" FORCE)
+        set(INSTALL_GTEST OFF CACHE BOOL "" FORCE)
+        FetchContent_MakeAvailable(googletest)
+    endif()
 
     if(ENABLE_RAPIDCHECK)
         set(RC_ENABLE_GTEST ON CACHE BOOL "" FORCE)
+        include(FetchContent)
         FetchContent_Declare(
             rapidcheck
             GIT_REPOSITORY https://github.com/emil-e/rapidcheck.git
-            GIT_TAG        master
+            GIT_TAG        ff6af6fc683159deb51c543b065eba14dfcf329b  # Pin exact commit/tag
         )
         FetchContent_MakeAvailable(rapidcheck)
     endif()
@@ -71,25 +78,29 @@ if(BUILD_TESTING)
 
         target_link_libraries(${test_name} PRIVATE
             GTest::gtest
-            GTest::gmock
             GTest::gtest_main
         )
+        if(TARGET GTest::gmock)
+            target_link_libraries(${test_name} PRIVATE GTest::gmock)
+        endif()
         if(ENABLE_RAPIDCHECK)
             target_link_libraries(${test_name} PRIVATE rapidcheck rapidcheck_gtest)
         endif()
 
         gtest_discover_tests(${test_name}
+            DISCOVERY_MODE PRE_TEST
             PROPERTIES
             TIMEOUT 30
         )
     endfunction()
 
-    add_unit_test(test_account_service tests/test_account_service_gmock.cpp)
-    add_unit_test(test_parameterized tests/test_parameterized_suite.cpp)
+    # Example:
+    # add_unit_test(test_my_component tests/test_my_component.cpp)
 
     if(ENABLE_FUZZER AND CMAKE_CXX_COMPILER_ID MATCHES "Clang")
-        add_executable(fuzz_parser tests/fuzz_parser.cpp)
-        target_compile_options(fuzz_parser PRIVATE -fsanitize=fuzzer,address,undefined -g)
-        target_link_options(fuzz_parser PRIVATE -fsanitize=fuzzer,address,undefined)
+        # Example libFuzzer target:
+        # add_executable(fuzz_parser tests/fuzz_parser.cpp)
+        # target_compile_options(fuzz_parser PRIVATE -fsanitize=fuzzer,address,undefined -g)
+        # target_link_options(fuzz_parser PRIVATE -fsanitize=fuzzer,address,undefined)
     endif()
 endif()
