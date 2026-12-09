@@ -19,6 +19,7 @@ CPP_STD="c++17"
 BUILD_DIR=""
 TSAN_BUILD_DIR=""
 TSAN_REPEAT=1
+TSAN_REQUESTED=false
 WARN_ONLY=false
 CHECK_UI_I18N=false
 SKIP_BUILD=false
@@ -50,8 +51,8 @@ for arg in "$@"; do
     --mode=all)         MODE="all" ;;
     --std=*)            CPP_STD="${arg#*=}" ;;
     --build-dir=*)      BUILD_DIR="${arg#*=}" ;;
-    --tsan-build-dir=*) TSAN_BUILD_DIR="${arg#*=}" ;;
-    --tsan-repeat=*)    TSAN_REPEAT="${arg#*=}" ;;
+    --tsan-build-dir=*) TSAN_BUILD_DIR="${arg#*=}"; TSAN_REQUESTED=true ;;
+    --tsan-repeat=*)    TSAN_REPEAT="${arg#*=}"; TSAN_REQUESTED=true ;;
     --warn-only)        WARN_ONLY=true ;;
     --check-ui-i18n)    CHECK_UI_I18N=true ;;
     --skip-build)       SKIP_BUILD=true ;;
@@ -257,7 +258,15 @@ if [ -n "$TSAN_BUILD_DIR" ] && [ -d "$TSAN_BUILD_DIR" ]; then
       TSAN_DETAIL="repeat=${TSAN_REPEAT} exit=${TSAN_RC} (${T_ELAPSED}s)"
       GATE_FAILED=$((GATE_FAILED + 1))
     fi
+  elif [ "$TSAN_REQUESTED" = true ]; then
+    TSAN_STATUS="FAIL"
+    TSAN_DETAIL="build-tsan 无 CTestTestfile.cmake"
+    GATE_FAILED=$((GATE_FAILED + 1))
   fi
+elif [ "$TSAN_REQUESTED" = true ]; then
+  TSAN_STATUS="FAIL"
+  TSAN_DETAIL="缺少 TSan 构建目录 (已显式请求 --tsan-repeat/--tsan-build-dir)"
+  GATE_FAILED=$((GATE_FAILED + 1))
 fi
 
 echo ""

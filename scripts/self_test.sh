@@ -608,6 +608,17 @@ set -e
 assert_eq "$RC_FAIL_TEST" 1 "verify_gate.sh 在 --warn-only 下仍阻断失败的 CTest"
 assert_eq "$RC_BAD_DIR" 2 "verify_gate.sh 拒绝不存在的显式 --build-dir"
 
+rm -rf "${GATE_DIR}/build-tsan"
+cat << 'EOF' > "${GATE_DIR}/src/smoke_test.cpp"
+int main() { return 0; }
+EOF
+clang-format -i "${GATE_DIR}/src/smoke_test.cpp"
+set +e
+"${SCRIPTS_PLAYBOOK}/verify_gate.sh" --dir="${GATE_DIR}" --mode=all --tsan-repeat=3 >/dev/null 2>&1
+RC_MISSING_TSAN=$?
+set -e
+assert_eq "$RC_MISSING_TSAN" 1 "verify_gate.sh 在显式 --tsan-repeat 下缺少 build-tsan 时 fail-closed (exit=1)"
+
 echo "=================================================="
 echo "🎉 Self-Test 全部通过 (${PASS_COUNT} 项核心断言全绿)！"
 echo "=================================================="
