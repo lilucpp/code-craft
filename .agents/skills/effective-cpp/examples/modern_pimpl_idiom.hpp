@@ -12,25 +12,25 @@
  * 3. 析构函数与移动构造/赋值必须在 .cpp 中定义（此时 Impl 是完整类型）。
  */
 class ModernWidget {
-public:
-    ModernWidget();
-    explicit ModernWidget(std::string name);
+ public:
+  ModernWidget();
+  explicit ModernWidget(std::string name);
 
-    // 析构函数：必须在头文件中仅声明，定义留在实现文件！
-    ~ModernWidget();
+  // 析构函数：必须在头文件中仅声明，定义留在实现文件！
+  ~ModernWidget();
 
-    // 移动操作：由于声明了析构函数，编译器不会自动生成移动操作，必须手动声明
-    ModernWidget(ModernWidget&& rhs) noexcept;
-    ModernWidget& operator=(ModernWidget&& rhs) noexcept;
+  // 移动操作：由于声明了析构函数，编译器不会自动生成移动操作，必须手动声明
+  ModernWidget(ModernWidget &&rhs) noexcept;
+  ModernWidget &operator=(ModernWidget &&rhs) noexcept;
 
-    // 拷贝操作：若需要深拷贝，需手动在实现文件中按需实现
-    ModernWidget(const ModernWidget& rhs);
-    ModernWidget& operator=(const ModernWidget& rhs);
+  // 拷贝操作：若需要深拷贝，需手动在实现文件中按需实现
+  ModernWidget(const ModernWidget &rhs);
+  ModernWidget &operator=(const ModernWidget &rhs);
 
-    void doWork();
-    [[nodiscard]] const std::string& getName() const noexcept;
+  void doWork();
+  [[nodiscard]] const std::string &getName() const noexcept;
 
-private:
-    struct Impl;                  // 前置声明 (Incomplete Type)
-    std::unique_ptr<Impl> pImpl_; // 独占指针管理实现细节
+ private:
+  struct Impl;                   // 前置声明 (Incomplete Type)
+  std::unique_ptr<Impl> pImpl_;  // 独占指针管理实现细节
 };

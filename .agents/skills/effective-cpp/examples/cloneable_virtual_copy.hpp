@@ -15,45 +15,39 @@
  * 解决面向对象中“仅持有 Base 指针/引用时，如何安全精确拷贝出一个派生类副本”的经典问题。
  */
 class CloneableShape {
-public:
-    virtual ~CloneableShape() = default;
+ public:
+  virtual ~CloneableShape() = default;
 
-    // 虚拟拷贝函数：返回 std::unique_ptr 转移独占所有权
-    [[nodiscard]] virtual std::unique_ptr<CloneableShape> clone() const = 0;
+  // 虚拟拷贝函数：返回 std::unique_ptr 转移独占所有权
+  [[nodiscard]] virtual std::unique_ptr<CloneableShape> clone() const = 0;
 
-    virtual void draw() const = 0;
+  virtual void draw() const = 0;
 };
 
 class CircleShape : public CloneableShape {
-public:
-    explicit CircleShape(double radius) : radius_(radius) {}
+ public:
+  explicit CircleShape(double radius) : radius_(radius) {}
 
-    // 派生类重写 clone：多态化生成自身副本
-    [[nodiscard]] std::unique_ptr<CloneableShape> clone() const override {
-        return std::make_unique<CircleShape>(*this);
-    }
+  // 派生类重写 clone：多态化生成自身副本
+  [[nodiscard]] std::unique_ptr<CloneableShape> clone() const override { return std::make_unique<CircleShape>(*this); }
 
-    void draw() const override {
-        std::cout << "Drawing Circle with radius: " << radius_ << '\n';
-    }
+  void draw() const override { std::cout << "Drawing Circle with radius: " << radius_ << '\n'; }
 
-private:
-    double radius_;
+ private:
+  double radius_;
 };
 
 class RectangleShape : public CloneableShape {
-public:
-    RectangleShape(double w, double h) : width_(w), height_(h) {}
+ public:
+  RectangleShape(double w, double h) : width_(w), height_(h) {}
 
-    [[nodiscard]] std::unique_ptr<CloneableShape> clone() const override {
-        return std::make_unique<RectangleShape>(*this);
-    }
+  [[nodiscard]] std::unique_ptr<CloneableShape> clone() const override {
+    return std::make_unique<RectangleShape>(*this);
+  }
 
-    void draw() const override {
-        std::cout << "Drawing Rectangle: " << width_ << "x" << height_ << '\n';
-    }
+  void draw() const override { std::cout << "Drawing Rectangle: " << width_ << "x" << height_ << '\n'; }
 
-private:
-    double width_;
-    double height_;
+ private:
+  double width_;
+  double height_;
 };
