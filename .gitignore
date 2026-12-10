@@ -37,3 +37,4 @@ Testing/
 # Distribution / Release Packages
 dist/
 release/
+.audit_archive/

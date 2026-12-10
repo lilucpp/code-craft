@@ -147,183 +147,60 @@ print_info "--- Step 3: Generating Agensi.io Listing Copy Reference ---"
 
 LISTING_DOC="${OUTPUT_DIR}/agensi_listing_copy.md"
 
-cat <<'EOF' > "${LISTING_DOC}"
-# 📋 Agensi.io Upload Copy & Metadata Guide
-# (Agensi.io 上架文案与元数据快速粘贴指南)
+python3 - "${SKILLS_DIR}" "${LISTING_DOC}" "${PACKAGED_SKILLS[@]}" <<'PY'
+import pathlib, re, sys
 
-> **Instructions**: When uploading each skill zip to https://www.agensi.io/sell, you can copy the corresponding title, tagline, description, tags, and set the price to **Free ($0)**.
+skills_dir = pathlib.Path(sys.argv[1])
+out_path = pathlib.Path(sys.argv[2])
+packaged = sorted(sys.argv[3:])
 
----
+def parse_meta(skill_md: pathlib.Path):
+    raw = skill_md.read_text(encoding="utf-8")
+    m = re.match(r"^---\n(.*?)\n---\n", raw, re.DOTALL)
+    if not m:
+        return skill_md.parent.name, ""
+    body = m.group(1)
+    desc_m = re.search(r"^description:\s*>-\n((?:  .*\n?)+)", body, re.MULTILINE)
+    if not desc_m:
+        desc_m = re.search(r"^description:\s*(.+)", body, re.MULTILINE)
+    desc = re.sub(r"\s+", " ", desc_m.group(1)).strip().strip('"\'') if desc_m else ""
+    return skill_md.parent.name, desc
 
-## 📦 Overview of Generated Packages
+lines = [
+    "# 📋 Agensi.io Upload Copy & Metadata Guide",
+    "# (Agensi.io 上架文案与元数据快速粘贴指南)",
+    "",
+    f"> **Generated from live `.agents/skills/`**: {len(packaged)} core packaged skills + `code-craft-bundle.zip` (Pricing: **Free / $0**).",
+    "",
+    "## 📦 Overview of Generated Packages",
+    "",
+]
+sections = []
+for idx, name in enumerate(packaged, 1):
+    _, desc = parse_meta(skills_dir / name / "SKILL.md")
+    summary = desc[:160] + ("..." if len(desc) > 160 else "")
+    lines.append(f"- `{name}.zip` - {summary}")
+    sections.extend([
+        "---",
+        "",
+        f"## {idx}. {name}",
+        "",
+        f"**Title**: `{name}` (Code-Craft Skill)",
+        "**Pricing**: Free ($0)",
+        "",
+        "```text",
+        desc,
+        "```",
+        "",
+    ])
 
-- `code-design.zip` - Evolutionary & Object-Oriented Design (Meso Tier)
-- `code-review.zip` - 22 Code Smells Diagnosis & Checklist (Micro Tier)
-- `cpp-code-quality.zip` - C++ Toolchain, Clang-Format & Clang-Tidy (Tooling Tier)
-- `refactoring.zip` - 68 Refactoring Mechanics & Test Safety (Micro Tier)
-- `tech-communication.zip` - Technical Writing, MRE & Root Cause Analysis (Communication Tier)
-- `unix-philosophy.zip` - Unix TAOUP Architecture & CLI Standards (Macro Tier)
-- `code-craft-bundle.zip` - Full Code-Craft 6-in-1 Suite (All Skills + Coding Rules)
-
----
-
-## 1. code-design
-
-**Title**: Code-Design: Evolutionary & OO Architecture for AI Agents
-**Pricing**: Free ($0)
-**Tags**: `agent-skills`, `software-architecture`, `evolutionary-design`, `solid-principles`, `antigravity`
-
-### English Description
-```markdown
-Empower your autonomous AI coding agents with evolutionary design, component architecture, and object-oriented contract discipline.
-
-### Key Capabilities:
-- **Package Topology**: Common Closure Principle (CCP), Common Reuse Principle (CRP), Acyclic Dependencies Principle (ADP) with cycle-breaking patterns.
-- **Interface & Contract**: Open/Closed Principle (OCP), Interface Segregation Principle (ISP), Design by Contract (DbC: Pre/Post-conditions & Invariants).
-- **Evolutionary Design**: YAGNI anti-over-engineering, Composition over Inheritance, Convention over Configuration (CoC).
-- **Progressive Disclosure**: Built-in reference guides for component cohesion, coupling metrics, and interface contracts.
-```
-
-### 中文描述 (可选/备份)
-```text
-基于《重构》演进式设计、Uncle Bob 组件原则与面向对象契约原则的模块设计与建模技能。
-指导 AI Agent 在包结构拓扑解耦（CCP/CRP/ADP）、接口契约设计（OCP/ISP/DbC）以及避免过度设计（YAGNI/组合优于继承）方面做出资深架构师水准的决策。
-```
-
----
-
-## 2. code-review
-
-**Title**: Code-Review: 22 Code Smells & Quality Diagnosis for AI Agents
-**Pricing**: Free ($0)
-**Tags**: `agent-skills`, `code-review`, `code-smells`, `refactoring`, `code-quality`
-
-### English Description
-```markdown
-Transform your AI agent into a senior code reviewer equipped with Martin Fowler's 22 Code Smells catalog and an industrial-grade diagnostic workflow.
-
-### Key Capabilities:
-- **22 Code Smells Diagnostic Manual**: Systematic detection of Divergent Change, Shotgun Surgery, Feature Envy, Primitive Obsession, Long Parameter Lists, and more.
-- **3-Tier Review Checklist**: Comprehensive verification across package topology, object-oriented contracts, and function-level logic.
-- **Actionable Remediation**: Maps every detected code smell directly to canonical refactoring mechanics.
-```
-
-### 中文描述
-```text
-基于马丁·福勒《重构》第3章的 22 种代码坏味道与现代软件工程标准的代码审查(Code Review)技能。
-为 AI Agent 提供工业级审查工作流，自动定位代码异味并输出严重度分级与针对性重构建议。
-```
-
----
-
-## 3. cpp-code-quality
-
-**Title**: C++ Code Quality: Clang-Format, Clang-Tidy & Incremental Analysis
-**Pricing**: Free ($0)
-**Tags**: `agent-skills`, `cpp`, `clang-tidy`, `clang-format`, `static-analysis`
-
-### English Description
-```markdown
-Comprehensive C++ code quality and formatting toolchain integration designed specifically for AI agents.
-
-### Key Capabilities:
-- **Automated Toolchain Detection**: Includes self-check script `env_check.sh` to diagnose installed LLVM/Clang tools.
-- **One-Click Config Init**: Generates standard Google C++ style `.clang-format` (120 columns, right pointer alignment), high signal-to-noise `.clang-tidy`, and `.clang-format-ignore`.
-- **Incremental & Legacy-Friendly**: Built-in support for checking only modified lines (Boy Scout rule) while strictly ignoring third-party libraries and build artifacts.
-```
-
-### 中文描述
-```text
-现代 C++ 代码规范格式化与静态检查专家技能。
-提供环境自检脚本、一键生成高信噪比 .clang-format 与 .clang-tidy、支持老项目增量检查与三方库告警隔离。
-```
-
----
-
-## 4. refactoring
-
-**Title**: Refactoring: 68 Mechanics Catalog & Safe Execution for AI Agents
-**Pricing**: Free ($0)
-**Tags**: `agent-skills`, `refactoring`, `clean-code`, `martin-fowler`, `test-driven`
-
-### English Description
-```markdown
-Safe, disciplined code refactoring guide for autonomous AI agents, powered by Martin Fowler's 68 canonical refactoring mechanics.
-
-### Key Capabilities:
-- **Safety-First Iron Rules**: Enforces runnable test/demo verification before touching production code; strict "Two Hats" separation (feature development vs. refactoring).
-- **68 Refactoring Mechanics Catalog**: Step-by-step execution procedures for composing methods, moving features, organizing data, and simplifying conditional logic.
-- **Smell-to-Refactoring Matrix**: Instant lookup mapping specific code anomalies to the safest refactoring techniques.
-```
-
-### 中文描述
-```text
-基于马丁·福勒《重构》68 种经典手法的代码安全重构技能。
-坚持测试安全网第一与小步快跑（Baby Steps）原则，指导 AI Agent 在不改变外部行为的前提下深度改善代码架构。
-```
-
----
-
-## 5. tech-communication
-
-**Title**: Tech-Communication: Engineering RFCs, Stack Overflow Asking & RCA
-**Pricing**: Free ($0)
-**Tags**: `agent-skills`, `technical-writing`, `troubleshooting`, `root-cause-analysis`, `documentation`
-
-### English Description
-```markdown
-Elevate your AI agent's communication, technical writing, problem-solving, and post-mortem diagnosis.
-
-### Key Capabilities:
-- **CoolShell Technical Sharing Model**: Structured knowledge transfer: Problem Model -> Alternatives Comparison -> Internals & Mechanics -> Best Practices.
-- **Stack Overflow Asking Standard**: Guides agent to produce Minimal Reproducible Examples (MREs) and precise reproduction logs without guesswork.
-- **Industry-Grade README Guidelines**: Clear value propositions, visual architecture diagrams, 3-minute quick starts, and trade-off rationales.
-- **Architect-Level RCA (Root Cause Analysis)**: Conclusion-first executive summaries, 5-Whys deduction, and minimal surgical fixes.
-```
-
-### 中文描述
-```text
-融合酷壳（陈皓）技术分享心法与 Stack Overflow 提问规范的技术表达、文档编写、排障提问与答疑技能。
-规范 AI Agent 在技术方案（RFC）、项目 README、排障 MRE 提取、社区求助与故障复盘（RCA）中的输出品质。
-```
-
----
-
-## 6. unix-philosophy
-
-**Title**: Unix-Philosophy: System Architecture & CLI Design for AI Agents
-**Pricing**: Free ($0)
-**Tags**: `agent-skills`, `unix-philosophy`, `system-architecture`, `cli-design`, `kiss`
-
-### English Description
-```markdown
-System architecture and command-line interface design skills rooted in Eric S. Raymond's classic *The Art of UNIX Programming* (TAOUP).
-
-### Key Capabilities:
-- **17 Unix Rules In-Depth**: Modularity, Compactness, Orthogonality, Separation of Policy and Mechanism, Extensibility, and Rule of Silence.
-- **10 Classic Interface Patterns**: Filter, Cantrip, Engine-Interface Separation, CLI Server, and Data-Driven Dispatch.
-- **CLI & Configuration Standards**: Option dictionaries (`-a` to `-z`), 5-tier configuration precedence, and strict `--` terminator parsing.
-```
-
-### 中文描述
-```text
-沉淀自埃里克·雷蒙德《UNIX编程艺术》与酷壳应对多变需求工程心法的系统架构与接口设计技能。
-指导 AI Agent 贯彻“解耦、KISS、拼装”哲学，设计健壮的 CLI 工具、进程间通信契约与配置拓扑。
-```
-
----
-
-## 7. code-craft-bundle (Optional Full Suite)
-
-**Title**: Code-Craft: Full 6-in-1 Software Engineering & Architecture Suite
-**Pricing**: Free ($0)
-**Tags**: `agent-skills`, `software-engineering`, `architecture`, `clean-code`, `refactoring`, `antigravity`
-
-### English Description
-```markdown
-The complete Code-Craft engineering suite for autonomous AI coding agents. Includes all 6 specialized domain skills (code-design, code-review, cpp-code-quality, refactoring, tech-communication, unix-philosophy) plus the global baseline coding standards rule.
-```
-EOF
+lines.extend([
+    f"- `code-craft-bundle.zip` - Full Code-Craft Suite ({len(packaged)} core skills + `.agents/rules/coding-standards.md` + `.clang-format` / `.clang-tidy`)",
+    "",
+    *sections,
+])
+out_path.write_text("\n".join(lines), encoding="utf-8")
+PY
 
 print_ok "Generated listing descriptions at: ${LISTING_DOC}"
 
