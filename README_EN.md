@@ -1,6 +1,6 @@
 # 🏛️ Code-Craft: Software Engineering & Architecture Skills for Autonomous AI Agents
 
-> **One-Line Value Proposition**: Distills software engineering classics into an **executable-guardrails-first, progressive-disclosure** system for AI coding agents — **1 compact always-on rule (`< 1.5 KB`) + 16 core engineering skills + 3 upstream utility skills + automated static/runtime verification gates**.
+> **One-Line Value Proposition**: Distills software engineering classics into an **executable-guardrails-first, progressive-disclosure** system for AI coding agents — **1 compact always-on rule (`< 1.5 KB`) + 17 core engineering skills + 3 upstream utility skills + automated static/runtime verification gates**.
 
 English | [简体中文](./README.md)
 
@@ -21,7 +21,7 @@ Following the **Google Antigravity / Agent Customization Specification**, every 
 
 ## 2. Architecture Topology
 
-Code-Craft enforces a **"One Horizontal, Sixteen Verticals + Deterministic Gate Chain"** defense-in-depth matrix:
+Code-Craft enforces a **"One Horizontal, Seventeen Verticals + Deterministic Gate Chain"** defense-in-depth matrix:
 
 ```mermaid
 flowchart LR
@@ -29,7 +29,7 @@ flowchart LR
         R["coding-standards.md<br/>KISS / DAG / Fail-Fast / Why Comments<br/>3 Hard Gates / Empirical Demo / Confirm Commit"]
     end
 
-    subgraph Specialized Skills Matrix ["16 Core Skills (Progressive Disclosure)"]
+    subgraph Specialized Skills Matrix ["17 Core Skills (Progressive Disclosure)"]
         S1["code-design: Buy-vs-Build + CMake Isolation + check_include_dag.py"]
         S2["code-review: Phase 0 strict/legacy Pre-Flight + Lock-Topology/Bounds Audit"]
         S3["refactoring: Characterization Safety Net + Two Hats + Clean-Break Cutover"]
@@ -46,6 +46,7 @@ flowchart LR
         S14["cpp-testing: Offline CMake Template + GTest/GMock/RapidCheck + ASan/TSan + Diff Coverage"]
         S15["software-requirements: SIBV + BR/UR/FR + Planguage + lint_requirements/calc_priority"]
         S16["cpp-verification-playbook: T0/T1/T2 Triage + 4-Gate + verify_gate.sh + Blind Verifier"]
+        S17["benchmark-checklist: 7-Question Perf Vet (Limiter/Tuning/Limits/Errors/A-B/E2E/Anti-DCE)"]
     end
 
     R --> S1
@@ -64,13 +65,14 @@ flowchart LR
     R --> S14
     R --> S15
     R --> S16
+    R --> S17
 ```
 
 ---
 
 ## 2.1 Modern Software Development Life Cycle (SDLC) Mapping Guide
 
-The diagram and matrix below map the 16 core engineering skills across the 6 standard SDLC phases:
+The diagram and matrix below map the 17 core engineering skills across the 6 standard SDLC phases:
 
 ```mermaid
 flowchart TD
@@ -102,7 +104,8 @@ flowchart TD
         TEST["cpp-testing<br>• Offline-First CMake / GMock<br>• ASan / UBSan / TSan / Diff Coverage"]
         QUALITY["cpp-code-quality<br>• run_check.sh (strict/legacy)<br>• tidy / ast-grep / gitleaks"]
         PLAYBOOK["cpp-verification-playbook<br>• T0/T1/T2 Triage / 4-Gate<br>• verify_gate.sh / Blind Verifier"]
-        TEST ~~~ QUALITY ~~~ PLAYBOOK
+        BENCH["benchmark-checklist<br>• Limiter Profiling / Anti-DCE / A-B<br>• Physical Limits & E2E Share"]
+        TEST ~~~ QUALITY ~~~ PLAYBOOK ~~~ BENCH
     end
 
     subgraph S5 ["Phase 5: Review Diagnostics & Safe Refactoring (Review & Refactoring)"]
@@ -129,7 +132,7 @@ flowchart TD
 | **Phase 1: Requirements Engineering** | **`software-requirements`** | • SIBV pain-point framing and explicit Out-of-Scope exclusions<br>• Standalone Rules Catalog, active `The system shall` wording, and Planguage metrics<br>• Automated ambiguity linting (`lint_requirements.py`), Wiegers priority scoring (`calc_priority.py`), and RTM traceability | • Vision & Scope Doc<br>• SRS Specification<br>• Prioritized Feature Matrix & RTM |
 | **Phase 2: Architecture & Data Modeling** | **`code-design`**<br>**`unix-philosophy`**<br>**`systems-data-design`**<br>**`sql-craft`** | • Open-source Buy-vs-Build evaluation and CMake `PUBLIC`/`PRIVATE` isolation (`check_include_dag.py`)<br>• Separation of mechanism/policy, `stdout`/`stderr` streams, and textual protocols<br>• 8-4-2-1 packing, `alignas(64)`, `StrongType`/`Typestate`, and OSDI '14 atomic persistence<br>• B-Tree equality-first composite indexes, Keyset pagination, and Closure Tables | • Acyclic Module DAG<br>• Zero-Cost Strong Types & Interfaces<br>• Physical DDL & Composite Indexes |
 | **Phase 3: High-Quality Construction** | **`effective-cpp`**<br>**`muduo-cpp17`**<br>**`cpp-concurrency`**<br>**`secure-cpp`** | • Unified RAII/Pimpl/Move semantics alongside NVI, CRTP, Type Erasure, Attorney-Client, and Copy-and-Swap<br>• Thread-confined Reactor loops, `shared_ptr` CoW traps, `WeakCallback`, link-time `SocketsOps` mocks, and Linux `fork`/`signalfd` safety<br>• Lock-free/atomic memory ordering, `jthread` RAII guards, and TSan verification<br>• Untrusted-input bounds, integer overflow prechecks, `openat` TOCTOU defense, and OpenSSF compiler hardening | • Modern C++17/20 Production Source<br>• Low-Contention Server & Concurrent Structures<br>• Hardened Untrusted-Input Boundaries |
-| **Phase 4: Testing & Quality Gates** | **`cpp-testing`**<br>**`cpp-code-quality`**<br>**`cpp-verification-playbook`** | • Offline-first CMake harness, GMock injection, RapidCheck/fault injection, and ASan/TSan/Diff coverage ($\ge 80\%$ / $\ge 85\%$)<br>• Unified `run_check.sh` dispatching `clang-format`, `clang-tidy`, `cppcheck`, `ast-grep`, `gitleaks`, and `lint_repo.py`<br>• T0/T1/T2 triage, single-entry `verify_gate.sh`, and fresh-context blind Verifier Evidence Bundles | • Zero-Defect ASan/UBSan/TSan Reports<br>• Strict Static Gate Pass<br>• Auditable Evidence Bundle |
+| **Phase 4: Testing & Quality Gates** | **`cpp-testing`**<br>**`cpp-code-quality`**<br>**`cpp-verification-playbook`**<br>**`benchmark-checklist`** | • Offline-first CMake harness, GMock injection, RapidCheck/fault injection, and ASan/TSan/Diff coverage ($\ge 80\%$ / $\ge 85\%$)<br>• Unified `run_check.sh` dispatching `clang-format`, `clang-tidy`, `cppcheck`, `ast-grep`, `gitleaks`, and `lint_repo.py`<br>• T0/T1/T2 triage, single-entry `verify_gate.sh`, and fresh-context blind Verifier Evidence Bundles<br>• 7-question perf vetting (`perf`/`callgrind`/`strace`, symmetric Release & `reserve()` tuning, anti-DCE `objdump`, interleaved A/B runs, E2E share) | • Zero-Defect ASan/UBSan/TSan Reports<br>• Strict Static Gate Pass<br>• Auditable Evidence Bundle & Verified Benchmarks |
 | **Phase 5: Review & Safe Refactoring** | **`code-review`**<br>**`refactoring`** | • Phase 0 mechanical pre-flight (`strict`/`legacy`) + manual audit of lock topology, UAF, `size - 1` underflow, `EINTR`, and parallel wheels<br>• Characterization test safety net, Two Hats separation, and Clean-Break protocol retirement | • `[Blocker/Major/Minor]` Audit Report<br>• Behavior-Preserving Incremental Diffs |
 | **Phase 6: Communication & Post-Mortem** | **`tech-communication`** | • CoolShell 4-stage RFCs/talks, production READMEs, Stack Overflow MREs, and blameless 5-Whys RCAs | • Architecture RFCs & READMEs<br>• Incident RCA Reports |
 
@@ -143,7 +146,7 @@ flowchart TD
   * **Domain Offloading**: Function size/complexity, integer bounds, memory packing, and SQL rules live in `.clang-tidy`, `ast-grep`, and on-demand skills rather than bloating always-on context;
   * **Empirical Verification & Three Hard Gates**: Every C++17 change runs `run_check.sh --mode=diff`, `check_include_dag.py`, and `ASan + UBSan (+ TSan)`; ambiguous behavior is verified via a minimal runnable demo; **never run `git commit` without explicit user confirmation**.
 
-### 2. Sixteen Specialized Core Skills (`.agents/skills/`)
+### 2. Seventeen Specialized Core Skills (`.agents/skills/`)
 
 | Skill Directory | Focus Tier | Sources & Tooling | Key Assets & Capabilities |
 | :--- | :---: | :--- | :--- |
@@ -163,6 +166,7 @@ flowchart TD
 | **[`cpp-testing`](./.agents/skills/cpp-testing/)** | **Testing**<br/>Test Harness | GTest / GMock / RapidCheck / Sanitizers | - Offline-first [`CMakeLists.txt.template`](./.agents/skills/cpp-testing/examples/CMakeLists.txt.template) (isolated `build-asan` / `build-tsan` / coverage builds)<br>- Contract-first AAA tests, no `friend` backdoors, RapidCheck/libFuzzer/fault injection, total $\ge 80\%$ & Diff $\ge 85\%$ coverage |
 | **[`software-requirements`](./.agents/skills/software-requirements/)** | **Requirements**<br/>Specs & Priority | Karl Wiegers (3rd Ed & Essentials) | - SIBV, BR/UR/FR, Rules Catalog, `The system shall`, Planguage quantification, RTM & CCB impact analysis<br>- 3 templates + scripts: [`lint_requirements.py`](./.agents/skills/software-requirements/scripts/lint_requirements.py) and [`calc_priority.py`](./.agents/skills/software-requirements/scripts/calc_priority.py) |
 | **[`cpp-verification-playbook`](./.agents/skills/cpp-verification-playbook/)** | **Orchestration**<br/>4-Gate & Pruning | Poteto Trust Pyramid | - T0/T1/T2 complexity triage, 4-Gate Playbook, [`verifier_dispatch_templates.md`](./.agents/skills/cpp-verification-playbook/references/verifier_dispatch_templates.md)<br>- Unified [`verify_gate.sh`](./.agents/skills/cpp-verification-playbook/scripts/verify_gate.sh) orchestrating DAG + 4 static gates + ASan CTest + fail-closed TSan loops + Evidence Bundle |
+| **[`benchmark-checklist`](./.agents/skills/benchmark-checklist/)** | **Performance**<br/>Benchmark Vetting | `cursor/plugins/pstack` (`@poteto`, MIT) | - 7-question performance vetting before claiming speedups: `strace`/`callgrind`/`perf` limiter profiling, symmetric Release & `reserve()` tuning<br>- Hardware & Amdahl limits math, error counts, anti-DCE verification (`objdump -d`), `>= 5` alternating A/B runs, and E2E relevance share |
 
 ### 3. Upstream Utility Skills (`.agents/skills/`)
 
@@ -176,20 +180,38 @@ Three general-purpose utilities mirrored from Anthropic's official repository [*
 
 ---
 
-## 4. Quick Start & Representative Workflows
+## 4. Quick Start & Trigger Prompts Reference
 
-Mount this repository in any Agent-capable IDE or CLI (such as Google Antigravity). Skills activate automatically by task context and wire directly into executable gates:
+Mount this repository in any Agent-capable IDE or CLI (such as Google Antigravity). Skills activate automatically from context; the table below lists **trigger conditions and ready-to-use prompts** for every skill:
 
-- **Architecture & Isolation (`code-design`)**: Compare mature OSS libraries before building custom infrastructure; split `modules/<mod>/include/` (`PUBLIC`) and `src/` (`PRIVATE`), verified via `check_include_dag.py`.
-- **Phase 0 Review & Clean-Break Refactor (`code-review` + `refactoring`)**: Run `run_check.sh --mode=diff --profile=strict|legacy` first, then audit lock topology and bounds blind spots; lock behavior with characterization tests and delete dual-track legacy code atomically.
-- **Modern C++ & Idioms (`effective-cpp`)**: Apply RAII/Pimpl/`noexcept` moves alongside NVI, Attorney-Client proxies, CRTP (`[[no_unique_address]]` / hidden friends), and Type Erasure wrappers.
-- **Muduo Servers & Hardened Security (`muduo-cpp17` + `secure-cpp`)**: Confine connections per IO loop, swap `pendingFunctors_` out of lock, guard `shared_ptr` CoW + `WeakCallback`, avoid runtime `fork()`, use `openat`+`O_NOFOLLOW`, validate canonical path boundaries (`!rel.empty()`), and apply OpenSSF compile/link hardening.
-- **End-to-End C++17 Verification (`cpp-verification-playbook` + `cpp-testing` + `cpp-code-quality`)**: Run `./.agents/skills/cpp-verification-playbook/scripts/verify_gate.sh --mode=all --tsan-repeat=3` to execute DAG checks, static gates, ASan/UBSan CTest, fail-closed TSan loops, and Evidence Bundle reporting.
-- **Repository Self-Test (Maintainer Gate)**:
+| Skill | When It Triggers (Keywords / Scope) | Example Trigger Prompt |
+| :--- | :--- | :--- |
+| **`code-design`** | Designing modules, package boundaries (CCP/CRP/ADP), interface contracts, buy-vs-build | `Design a multi-tenant auth module: compare OSS libraries (buy-vs-build), split include/src CMake targets, and verify DAG via check_include_dag.py.` |
+| **`code-review`** | Reviewing code diffs, diagnosing logic/concurrency/bounds defects or architectural debt | `Review this payment callback PR: run strict diff checks first, then audit lock reentrancy, UAF, and short-read boundaries.` |
+| **`refactoring`** | Behavior-preserving refactoring, cutting complexity, removing code smells, retiring legacy protocols | `Build characterization tests for this nested pricing logic before baby-step refactoring; retire the legacy shm channel via Clean-Break.` |
+| **`unix-philosophy`** | System architecture, CLI tools, IPC/textual protocols, policy-vs-mechanism separation | `Design a Unix-style log filter CLI: separate stdout data from stderr diagnostics, honor -- terminator, and use 5-tier config precedence.` |
+| **`tech-communication`** | RFC proposals, tech talks, READMEs, Minimal Reproducible Examples (MRE), 5-Whys RCA | `Turn this deadlock incident into a blameless RCA post-mortem (with 5-Whys and guardrails), or distill a Stack Overflow MRE issue.` |
+| **`cpp-code-quality`** | C++ formatting, clang-tidy/ast-grep checks, toolchain pre-flight, diff-only legacy scans | `On this legacy C++ repo, run env_check.sh first and lint/format only my modified git diff lines without touching old code.` |
+| **`systems-data-design`** | Struct packing, false sharing, typestates, concurrency ownership, crash-safe file persistence | `Eliminate false sharing on this hot metrics struct, enforce state transitions via Typestate, and persist config using OSDI 14 atomic write.` |
+| **`sql-craft`** | Relational schema design, B-Tree composite indexes, keyset pagination, SQL antipattern refactoring | `Refactor comma-separated tags and EAV tables, tune B-Tree column ordering (equality first) for covering scans, and switch OFFSET to Keyset pagination.` |
+| **`skill-craft`** | Authoring new skills, optimizing frontmatter triggers, pruning redundant skill prose | `Author a compact Kubernetes troubleshooting skill using skill-craft: push enforceable checks to scripts/lints and stay within context budget.` |
+| **`effective-cpp`** | Modern C++ classes, RAII/Pimpl, move/forwarding, NVI, CRTP, Type Erasure, Attorney-Client | `Modernize this C++98 class: switch to unique_ptr + out-line Pimpl, noexcept moves, NVI contract hooks, and Attorney-Client proxy access.` |
+| **`cpp-concurrency`** | `jthread`/RAII, lock hierarchies, `memory_order`, lock-free/ABA, Work-Stealing, TSan | `Design a dummy-node fine-grained concurrent queue and Work-Stealing pool, fix atomic memory order races, and verify under TSan.` |
+| **`muduo-cpp17`** | C++17 servers/networking, One Loop Per Thread, Object-Based callbacks, `weak_ptr`, CoW | `Write a muduo-style Reactor service: assertInLoopThread, swap pendingFunctors out of lock, use makeWeakCallback, and avoid runtime fork().` |
+| **`secure-cpp`** | Untrusted inputs, unsafe C APIs, integer/buffer/format/TOCTOU flaws, compiler hardening | `Audit this packet & path parser for integer overflow/UAF/TOCTOU (use openat + weakly_canonical traversal check) and output OpenSSF compiler flags.` |
+| **`cpp-testing`** | GTest/GMock harnesses, AAA boundary tests, RapidCheck/fault injection, ASan/TSan/coverage | `Set up offline-first GTest + GMock via cpp-testing, write AAA boundary matrices for money transfer, and enforce ASan/UBSan + coverage gates.` |
+| **`software-requirements`** | SIBV framing, Vision/SRS specs, Use Cases/BDD, ambiguity linting, Planguage, RTM/CCB | `Frame the problem with SIBV, author active-voice SRS requirements with Planguage metrics, run lint_requirements.py and calc_priority.py.` |
+| **`cpp-verification-playbook`** | End-to-end C++17 PR delivery, blind Verifier pass, Evidence Bundle, codebase pruning | `Deliver this multi-module C++17 feature using cpp-verification-playbook: failing contract tests first, verify_gate.sh, then blind Verifier review.` |
+| **`benchmark-checklist`** | Running/reviewing C++ or systems benchmarks, comparing implementations, reporting speedups | `Vet this C++ micro-benchmark via benchmark-checklist: fix -O0/DCE, verify reserve() tuning and limits, run interleaved A/B trials, and report E2E share.` |
+
+- **Repository Gates & Maintainer Self-Test**:
   ```bash
-  python3 scripts/lint_repo.py --check-budget
-  bash scripts/self_test.sh
+  # Unified C++17 verification gate + ASan/TSan + Evidence Bundle
+  ./.agents/skills/cpp-verification-playbook/scripts/verify_gate.sh --mode=all --tsan-repeat=3
+  # Root budget, skill schema, Markdown links, and 41-assertion self-test
+  python3 scripts/lint_repo.py --check-budget && bash scripts/self_test.sh
   ```
+- **Upstream Utility Skills**: Mention **distinctive Web UI/UX** (`frontend-design`), **`.pdf` forms/extraction** (`pdf`), or **`.docx` creation/comments** (`docx`) to activate them directly.
 
 ---
 
@@ -217,6 +239,7 @@ code-craft/
 │       ├── cpp-testing/                   # Offline-first CMakeLists.txt.template, GMock, Sanitizers & coverage gates
 │       ├── software-requirements/         # Templates (examples/) + lint_requirements.py / calc_priority.py (scripts/)
 │       ├── cpp-verification-playbook/     # 4-Gate playbook, verify_gate.sh & blind Verifier templates
+│       ├── benchmark-checklist/           # [From pstack] 7-question perf vetting (anti-DCE/tuning/limits/A-B)
 │       ├── docx/                          # [Upstream: anthropics/skills] Word creation & OOXML scripts
 │       ├── frontend-design/               # [Upstream: anthropics/skills] Distinctive Web UI/UX guide
 │       └── pdf/                           # [Upstream: anthropics/skills] PDF extraction, forms & bbox scripts
@@ -243,7 +266,7 @@ code-craft/
 1. **Why Push Rules Into Linters & Tests Before Writing Prose?**
    * *Trade-off*: Textbook summaries bloat context windows without reliably enforcing constraints; compiler flags, `.clang-tidy`, `ast-grep` YAML, `gitleaks` TOML, and verification scripts give deterministic failure signals.
    * *Decision*: Apply the **Slop-to-Rule Ratchet** — enforce what can be checked mechanically, compress prose to irreducible engineering judgment and verified templates, and guard everything with `lint_repo.py --check-budget` and `self_test.sh`.
-2. **Why Keep 16 Focused Skills Yet Merge `effective-cpp` + `cpp-idioms`?**
+2. **Why Keep 17 Focused Skills Yet Merge `effective-cpp` + `cpp-idioms`?**
    * *Trade-off*: Keeping orthogonal specialties separate prevents rule cross-contamination (e.g., `cpp-concurrency`'s custom lock-free primitives would contradict `muduo-cpp17`'s thread-confinement model). However, splitting modern C++ class mechanics from classic design idioms fragmented closely coupled design choices.
    * *Decision*: Consolidate `cpp-idioms` into `effective-cpp` while keeping the remaining domain boundaries sharp and isolated.
 
@@ -275,7 +298,7 @@ Code-Craft stands upon the shoulders of giants:
 * **Brendan Gregg** — *Systems Performance*, **OSTEP** & **OSDI '14** Crash-Consistency Research
 * **Markus Winand** & **Bill Karwin** — *SQL Performance Explained* & *SQL Antipatterns*
 * **Karl Wiegers & Joy Beatty** — *Software Requirements* (3rd Edition) & *Software Requirements Essentials*
-* **Lauren Tan (@poteto)** — *All Code Is Slop* & Verification-Driven Development
+* **Lauren Tan (@poteto)** — *All Code Is Slop*, Verification-Driven Development & [`cursor/plugins/pstack`](https://github.com/cursor/plugins/tree/main/pstack) (`benchmark-checklist` origin, MIT)
 * **Anthropic Agent Skills Community** — [anthropics/skills](https://github.com/anthropics/skills.git) (`frontend-design`, `pdf`, `docx`)
 * **Hao Chen (CoolShell)** & **Stack Overflow** — Technical sharing frameworks & Minimal Reproducible Examples (MRE)
 

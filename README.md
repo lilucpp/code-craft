@@ -1,7 +1,7 @@
 # 🏛️ Code-Craft: AI Agent 软件工程与高阶架构技能库
 *(Software Engineering & Architecture Skills for Autonomous AI Agents)*
 
-> **一句话价值主张**：将计算机科学经典名著与一线工程实践提炼为**“可执行门禁优先、高信噪比按需披露”**的工程防御体系——**1 份轻量常驻底线（`< 1.5 KB`） + 16 门核心工程技能 + 3 门上游工具技能 + 自动化静态/动态验证链**。
+> **一句话价值主张**：将计算机科学经典名著与一线工程实践提炼为**“可执行门禁优先、高信噪比按需披露”**的工程防御体系——**1 份轻量常驻底线（`< 1.5 KB`） + 17 门核心工程技能 + 3 门上游工具技能 + 自动化静态/动态验证链**。
 
 [English Documentation](./README_EN.md) | 简体中文
 
@@ -22,7 +22,7 @@
 
 ## 2. 核心架构拓扑 (Architecture Topology)
 
-本项目采用**“一横十六纵 + 确定性门禁网”**的分层防护体系：
+本项目采用**“一横十七纵 + 确定性门禁网”**的分层防护体系：
 
 ```mermaid
 flowchart LR
@@ -30,7 +30,7 @@ flowchart LR
         R["coding-standards.md<br/>KISS / DAG / Fail-Fast / Why 注释<br/>三条硬门禁 / 实证 Demo / 确认提交"]
     end
 
-    subgraph 专项技能矩阵 ["16 门核心专项技能 (按需触发)"]
+    subgraph 专项技能矩阵 ["17 门核心专项技能 (按需触发)"]
         S1["code-design：Buy-vs-Build + CMake 边界 + check_include_dag.py"]
         S2["code-review：Phase 0 strict/legacy 预检 + 锁拓扑/边界盲区审计"]
         S3["refactoring：特征测试网 + Two Hats + Clean-Break 协议迁移"]
@@ -47,6 +47,7 @@ flowchart LR
         S14["cpp-testing：离线优先 CMake 模板 + GTest/GMock/RapidCheck + ASan/TSan + Diff 覆盖率"]
         S15["software-requirements：SIBV + BR/UR/FR + Planguage + lint_requirements/calc_priority + RTM"]
         S16["cpp-verification-playbook：T0/T1/T2 分级 + 4-Gate + verify_gate.sh + 独立盲审 Verifier"]
+        S17["benchmark-checklist：性能微基准 7 项核验（瓶颈剖析/Release 调优/物理上限/交替复现/防 DCE）"]
     end
 
     R --> S1
@@ -65,13 +66,14 @@ flowchart LR
     R --> S14
     R --> S15
     R --> S16
+    R --> S17
 ```
 
 ---
 
 ## 2.1 现代软件开发全生命周期 (SDLC) 映射指南
 
-下表将 16 门核心技能映射到软件研发六大标准阶段，明确每个阶段唤醒的技能与门禁产出：
+下表将 17 门核心技能映射到软件研发六大标准阶段，明确每个阶段唤醒的技能与门禁产出：
 
 ```mermaid
 flowchart TD
@@ -103,7 +105,8 @@ flowchart TD
         TEST["cpp-testing<br>• 离线优先 CMake / GMock<br>• ASan / UBSan / TSan / Diff 覆盖率"]
         QUALITY["cpp-code-quality<br>• run_check.sh (strict/legacy)<br>• tidy / ast-grep / gitleaks"]
         PLAYBOOK["cpp-verification-playbook<br>• T0/T1/T2 分流 / 4-Gate<br>• verify_gate.sh / 盲审 Verifier"]
-        TEST ~~~ QUALITY ~~~ PLAYBOOK
+        BENCH["benchmark-checklist<br>• 瓶颈剖析 / 防 DCE / 交替压测<br>• 物理上限与 E2E 占比核验"]
+        TEST ~~~ QUALITY ~~~ PLAYBOOK ~~~ BENCH
     end
 
     subgraph S5 ["阶段五：审查诊断与安全重构 (Review & Refactoring)"]
@@ -130,7 +133,7 @@ flowchart TD
 | **阶段一：需求工程与业务分析** | **`software-requirements`** | • SIBV 痛点挖掘与 In/Out-of-Scope 防蔓延<br>• Rules Catalog 独立规则表、`系统应(shall)` 规范化与 Planguage 量化<br>• `lint_requirements.py` 歧义扫描、`calc_priority.py` 科学排期与 RTM 追溯 | • 愿景与范围文档<br>• SRS 规格说明书<br>• 优先级排序与 RTM 矩阵 |
 | **阶段二：架构与数据建模** | **`code-design`**<br>**`unix-philosophy`**<br>**`systems-data-design`**<br>**`sql-craft`** | • 三方库 Buy-vs-Build 对比与 CMake `PUBLIC`/`PRIVATE` 物理隔离（`check_include_dag.py`）<br>• 机制策略分离、`stdout/stderr` 分流与管道协议<br>• 8-4-2-1 排布、`alignas(64)`、`StrongType`/`Typestate` 与 OSDI 14 原子落盘<br>• B-Tree 等值在前索引、Keyset 分页与闭包表建模 | • 无环模块 DAG 拓扑<br>• 领域接口与强类型原语<br>• 物理 DDL 与复合索引 |
 | **阶段三：高质量规范实现** | **`effective-cpp`**<br>**`muduo-cpp17`**<br>**`cpp-concurrency`**<br>**`secure-cpp`** | • RAII/Pimpl/Move 语义与 NVI/CRTP/Type Erasure/Attorney-Client/Copy-and-Swap 统一落地<br>• Reactor 线程封闭、`shared_ptr` CoW 陷阱、WeakCallback、`SocketsOps` Mock 与 Linux `fork/signalfd` 红线<br>• 高并发 `jthread`/内存序/无锁结构与 TSAN 验证<br>• 不可信输入整型/边界安全、`openat` 防 TOCTOU 与 OpenSSF 编译加固 | • 符合现代 C++17/20 契约的源码<br>• 低锁竞争并发/网络模块<br>• 抗注入/溢出的安全边界 |
-| **阶段四：测试与交付门禁** | **`cpp-testing`**<br>**`cpp-code-quality`**<br>**`cpp-verification-playbook`** | • 离线优先 CMake 模板、GMock 隔离、RapidCheck/故障注入与 ASan/TSan/Diff 覆盖率（$\ge 80\%$ / $\ge 85\%$）<br>• `run_check.sh` 统一调度 `clang-format`/`clang-tidy`/`cppcheck`/`ast-grep`/`gitleaks`/`lint_repo.py`<br>• T0/T1/T2 复杂度分流、`verify_gate.sh` 总控与独立盲审 Verifier 收敛 Evidence Bundle | • ASan/UBSan/TSan 零缺陷报告<br>• 静态门禁全绿结果<br>• 结构化 Evidence Bundle |
+| **阶段四：测试与交付门禁** | **`cpp-testing`**<br>**`cpp-code-quality`**<br>**`cpp-verification-playbook`**<br>**`benchmark-checklist`** | • 离线优先 CMake 模板、GMock 隔离、RapidCheck/故障注入与 ASan/TSan/Diff 覆盖率（$\ge 80\%$ / $\ge 85\%$）<br>• `run_check.sh` 统一调度 `clang-format`/`clang-tidy`/`cppcheck`/`ast-grep`/`gitleaks`/`lint_repo.py`<br>• T0/T1/T2 复杂度分流、`verify_gate.sh` 总控与独立盲审 Verifier 收敛 Evidence Bundle<br>• 微基准 7 项审查（`perf`/`callgrind`/`strace`、对等调优、防 DCE 消除、A/B 交替复现与 E2E 占比） | • ASan/UBSan/TSan 零缺陷报告<br>• 静态门禁全绿结果<br>• 结构化 Evidence Bundle 与实证基准报告 |
 | **阶段五：审查诊断与重构** | **`code-review`**<br>**`refactoring`** | • Phase 0（`strict`/`legacy` 分级）前置机检 + 同锁重入/AB-BA/短读写/平行轮子等盲区审计<br>• 特征测试网守护 + Two Hats + 协议下线 Clean-Break 四步静态审计 | • 分级缺陷报告 `[Blocker/Major/Minor]`<br>• 行为保持增量重构 Diff |
 | **阶段六：技术沟通与复盘** | **`tech-communication`** | • 酷壳四段式 RFC/技术分享、工业级 README、Stack Overflow MRE 提炼与无指责 5-Whys RCA | • RFC 提案与 README<br>• 事故 RCA 复盘文档 |
 
@@ -144,7 +147,7 @@ flowchart TD
   * **领域卸载原则**：函数复杂度、边界检查、物理内存排布与 SQL 细则已由 `.clang-tidy`、`ast-grep` 与对应专项 Skill 按需承担，不常驻污染上下文；
   * **实证与三条硬门禁**：C++17 交付必跑 `run_check.sh --mode=diff`、`check_include_dag.py` 与 `ASan + UBSan (+ TSan)`；遇歧义先写最小 Demo 验证；**严禁私自 `git commit`**。
 
-### 2. 十六门核心专项技能 (`.agents/skills/`)
+### 2. 十七门核心专项技能 (`.agents/skills/`)
 
 | 技能目录 (Skill) | 专注层级 | 理论与工具基石 | 核心能力与保留资产 |
 | :--- | :---: | :--- | :--- |
@@ -164,6 +167,7 @@ flowchart TD
 | **[`cpp-testing`](./.agents/skills/cpp-testing/)** | **质量工程**<br/>测试与覆盖率 | GTest / GMock / RapidCheck / Sanitizers | - 离线优先 [`CMakeLists.txt.template`](./.agents/skills/cpp-testing/examples/CMakeLists.txt.template)（`build-asan` / `build-tsan` / coverage 隔离）<br>- AAA 契约测试、禁止测试加 `friend`、RapidCheck/libFuzzer/磁盘错误注入、全量 $\ge 80\%$ 与 Diff $\ge 85\%$ 门禁 |
 | **[`software-requirements`](./.agents/skills/software-requirements/)** | **需求工程**<br/>分析与治理 | Karl Wiegers《软件需求》第3版/精髓 | - SIBV、BR/UR/FR、Rules Catalog、`系统应(shall)`、Planguage 量化、RTM 与 CCB 变更分析<br>- 3 份标准模板 + 工具脚本：[`lint_requirements.py`](./.agents/skills/software-requirements/scripts/lint_requirements.py) 与 [`calc_priority.py`](./.agents/skills/software-requirements/scripts/calc_priority.py) |
 | **[`cpp-verification-playbook`](./.agents/skills/cpp-verification-playbook/)** | **流程编排**<br/>总控与盲审 | Poteto 信任金字塔 / 花园除草 | - T0/T1/T2 复杂度分级防过度仪式、4-Gate 交付剧本、[`verifier_dispatch_templates.md`](./.agents/skills/cpp-verification-playbook/references/verifier_dispatch_templates.md)<br>- 单入口总控脚本：[`verify_gate.sh`](./.agents/skills/cpp-verification-playbook/scripts/verify_gate.sh)（串联 DAG + 静态门禁 + ASan CTest + Fail-Closed TSan 压测 + Evidence Bundle） |
+| **[`benchmark-checklist`](./.agents/skills/benchmark-checklist/)** | **性能实证**<br/>基准与压测 | `cursor/plugins/pstack` (`@poteto`, MIT) | - 性能基准报告前 7 项硬审：`strace`/`callgrind`/`perf` 定位真瓶颈、对等 Release 与 `reserve()` 调优<br>- 核查硬件与 Amdahl 上限、统计误差与 `objdump -d`/sink 防 DCE、`>= 5` 轮 A/B 交替并附 E2E 占比 |
 
 ### 3. 上游外部工具技能 (`.agents/skills/`)
 
@@ -177,20 +181,38 @@ flowchart TD
 
 ---
 
-## 4. 快速上手与核心场景示例 (Quick Start)
+## 4. 快速上手与触发条件 Prompt 速查 (Quick Start & Trigger Prompts)
 
-将本仓挂载至支持自定义 Skill 的 Agent IDE / CLI（如 Google Antigravity），即可依据上下文自动激活对应技能并驱动脚本门禁：
+将本仓挂载至支持自定义 Skill 的 Agent IDE / CLI（如 Google Antigravity），Agent 会依据对话上下文自动匹配触发；下方列出各核心技能对应的**典型触发场景与可直接使用的示例 Prompt**：
 
-- **架构设计 & 边界隔离（`code-design`）**：先评估成熟三方库 Buy-vs-Build，再拆分 `modules/<mod>/include/`（`PUBLIC`）与 `src/`（`PRIVATE`），并运行 `check_include_dag.py` 校验无环。
-- **Phase 0 代码审查 & 无损重构（`code-review` + `refactoring`）**：先跑 `run_check.sh --mode=diff --profile=strict|legacy`，再人工深挖锁拓扑与边界盲区；重构先补特征测试网，协议替换按 Clean-Break 彻底下线旧通道。
-- **现代 C++ 类与惯用法（`effective-cpp`）**：合并覆盖 `unique_ptr`/Pimpl、`noexcept` 移动、NVI、Attorney-Client 细粒度代理、CRTP（`[[no_unique_address]]`/hidden friends）与 Type Erasure 值语义封装。
-- **Muduo 服务端并发 & 安全加固（`muduo-cpp17` + `secure-cpp`）**：IO 线程封闭与 `doPendingFunctors()` 出锁 `swap`、CoW 指针 + `WeakCallback`、禁运行期 `fork()`/`signalfd` 收敛；不可信输入强制前置溢出校验、`openat`+`O_NOFOLLOW` 消 TOCTOU、`weakly_canonical` 路径隔离及 OpenSSF 编译加固。
-- **端到端 C++17 验证门禁（`cpp-verification-playbook` + `cpp-testing` + `cpp-code-quality`）**：执行 `./.agents/skills/cpp-verification-playbook/scripts/verify_gate.sh --mode=all --tsan-repeat=3` 一站式收敛 DAG、四关静态扫、ASan/UBSan CTest、Fail-Closed TSan 压测与 Evidence Bundle。
-- **全仓自检（Maintainer 回归护栏）**：
+| 技能 (`Skill`) | 触发条件关键词 / 场景 | 可直接使用的触发 Prompt 示例 |
+| :--- | :--- | :--- |
+| **`code-design`** | 设计新模块、划分包边界、技术选型对比、评估架构耦合度 | `设计一个多租户权限校验模块：对比成熟三方库 Buy-vs-Build，划分 include/src 边界并用 check_include_dag.py 验证无环。` |
+| **`code-review`** | 代码审查、排查并发/边界/生命周期缺陷、评估架构债务 | `按 code-review 流程审查这次支付回调改动：先跑 diff 静态门禁，再重点核查锁重入、UAF 与短读写边界。` |
+| **`refactoring`** | 安全重构、降低复杂度、消除坏味道、下线旧通信通道 | `先给这段嵌套定价逻辑补齐特征测试网再小步重构；或按 Clean-Break 协议把旧共享内存通道彻底下线清理。` |
+| **`unix-philosophy`** | 系统架构设计、CLI 工具开发、跨进程协议制定、配置系统 | `按 Unix 哲学设计一个日志过滤 CLI 工具：明确 stdin/stdout/stderr 分流、-- 参数边界与 5 级配置优先级。` |
+| **`tech-communication`** | 技术方案/RFC、技术分享大纲、README、MRE 提报、RCA 复盘 | `把这次线上死锁事故整理成一份无指责 RCA 复盘（含 5-Whys 与长效防线）；或按 MRE 规范提炼最小复现 Issue。` |
+| **`cpp-code-quality`** | C++ 静态检查、代码格式化、环境自检、“只对新代码检查” | `这是个历史老项目：先跑 env_check.sh 体检工具链，然后只针对本次 git diff 新增修改行执行格式化和静态检查。` |
+| **`systems-data-design`** | 数据结构排布、Cache 伪共享、Typestate 状态流转、WAL 原子落盘 | `优化这个跨核高频统计结构体消除 False Sharing，并用 StrongType、Typestate 和 OSDI 14 四步原子落盘重写配置存储。` |
+| **`sql-craft`** | 数据库表设计、B-Tree 索引优化、SQL 慢查询、深分页、反模式重构 | `把逗号分隔标签和 EAV 属性表重构为规范 Schema，给千万级订单列表设计等值在前的覆盖索引并改为 Keyset 分页。` |
+| **`skill-craft`** | 创建新技能、编写 `SKILL.md`、优化触发描述、审查精简旧技能 | `按 skill-craft 最佳实践设计一个部署排障新技能：控制上下文预算，先把可判定检查下沉为 lint/脚本。` |
+| **`effective-cpp`** | 现代 C++ 类与接口设计（Pimpl/NVI/CRTP/Type Erasure/移动转发） | `重构这段 C++98 遗留类：改为 unique_ptr + out-line Pimpl、noexcept 移动、NVI 模板方法并用 Attorney-Client 隔离友元。` |
+| **`cpp-concurrency`** | 多线程设计、并发容器、`memory_order` 原子序、无锁/ABA、TSan 排障 | `设计一个带 Dummy Node 的细粒度锁队列与 Work-Stealing 线程池，排查 LockFreeStack::pop 的内存序竞态并用 TSan 验证。` |
+| **`muduo-cpp17`** | C++17 服务端/网络、One Loop Per Thread、CoW 同步、Linux 系统红线 | `按 muduo 风格写一个 Reactor 网络模块：assertInLoopThread、pendingFunctors 出锁 swap、makeWeakCallback 防悬空并避开运行期 fork()。` |
+| **`secure-cpp`** | 不可信输入防御、防溢出/UAF/格式化串/TOCTOU、安全审计、编译加固 | `对这段网络包和路径解析 C++ 代码做安全审计：查整型截断、openat 防 TOCTOU 与目录穿越，并输出 OpenSSF 编译加固参数。` |
+| **`cpp-testing`** | C++ 单元测试、CMake 脚手架、GMock 打桩、ASan/TSan、Diff 覆盖率 | `按 cpp-testing 配置离线优先 GoogleTest + GMock 测试脚手架，对转账接口写 AAA 边界矩阵并开启 ASan/UBSan 门禁。` |
+| **`software-requirements`** | 梳理 SIBV 问题、愿景范围、用例/BDD、SRS 歧义扫描、Planguage、优先级 | `用 SIBV 梳理需求并按 SRS 模板编写规约，用 Planguage 量化响应时间后运行 lint_requirements.py 和 calc_priority.py 排序。` |
+| **`cpp-verification-playbook`** | C++17 功能/PR 端到端交付、独立 Verifier 盲审、Evidence Bundle、除草 | `按 cpp-verification-playbook 交付这个多模块 PR：先契约测试，再调 verify_gate.sh，最后派独立 Verifier 盲审收敛证据包。` |
+| **`benchmark-checklist`** | 编写/审校微基准、两套实现性能对比、报告加速比、排查虚假优化 | `按 benchmark-checklist 核验这份 C++ 微基准报告：查 -O2 编译与 DCE、核对对称调优与物理上限，用交替复现 + 剖析工具给出真实加速比。` |
+
+- **全仓总控与回归护栏（一键运行）**：
   ```bash
-  python3 scripts/lint_repo.py --check-budget
-  bash scripts/self_test.sh
+  # 单模块/PR C++17 四关门禁 + ASan/TSan + Evidence Bundle
+  ./.agents/skills/cpp-verification-playbook/scripts/verify_gate.sh --mode=all --tsan-repeat=3
+  # 仓库规则预算、Skill Schema、Markdown 链接与 41 项脚本自检
+  python3 scripts/lint_repo.py --check-budget && bash scripts/self_test.sh
   ```
+- **上游工具技能**：直接提及 **网页 UI 美学重构**（`frontend-design`）、**`.pdf` 解析/填表**（`pdf`）或 **`.docx` 创建/批注**（`docx`）即可自动激活。
 
 ---
 
@@ -218,6 +240,7 @@ code-craft/
 │       ├── cpp-testing/                   # 离线优先 CMakeLists.txt.template、GMock/RapidCheck 与 Sanitizer/覆盖率门禁
 │       ├── software-requirements/         # 需求模板 (examples/) 与 lint_requirements.py / calc_priority.py (scripts/)
 │       ├── cpp-verification-playbook/     # 4-Gate 交付剧本、verify_gate.sh 与盲审 Verifier 模板
+│       ├── benchmark-checklist/           # [来自 pstack] 性能基准 7 项实证核验（防 DCE/调优/上限/交替）
 │       ├── docx/                          # [上游: anthropics/skills] Word 创建与 XML 脚本
 │       ├── frontend-design/               # [上游: anthropics/skills] Web 视觉设计与反模板化指南
 │       └── pdf/                           # [上游: anthropics/skills] PDF 表单解析、填充与验证脚本
@@ -246,7 +269,7 @@ code-craft/
    * *决策*：通过 **Slop-to-Rule 棘轮**把可判定约束下沉为确定性门禁，仅保留不可替代的判断框架、隐蔽陷阱与可编译最小模板，并由 `lint_repo.py --check-budget` 与 `self_test.sh` 持续守门。
 2. **为什么拆分为多技能、但合并 `effective-cpp` 与 `cpp-idioms`？**
    * *权衡*：正交关注点（SQL、需求、安全审计、并发无锁、服务端 Reactor）独立触发可防语义污染（例如避免 `cpp-concurrency` 的手写无锁建议污染 `muduo-cpp17` 的线程封闭模型）；但高度同源的现代 C++ 类设计与设计惯用法拆成两份反而割裂上下文。
-   * *决策*：将 `cpp-idioms` 并入 `effective-cpp`，同时保留 16 个边界清晰的专门技能按需加载。
+   * *决策*：将 `cpp-idioms` 并入 `effective-cpp`，同时保留 17 个边界清晰的专门技能按需加载。
 
 ---
 
@@ -276,7 +299,7 @@ code-craft/
 * **Brendan Gregg** ——《系统性能（Systems Performance）》、**OSTEP** 与 **OSDI '14** 崩溃一致性研究
 * **Markus Winand** & **Bill Karwin** ——《SQL Performance Explained》与《SQL 反模式》
 * **Karl Wiegers & Joy Beatty** ——《软件需求（第 3 版）》与《软件需求精髓》
-* **Lauren Tan (@poteto)** —— *All Code Is Slop* 与验证闭环方法论
+* **Lauren Tan (@poteto)** —— *All Code Is Slop*、验证闭环方法论与 [`cursor/plugins/pstack`](https://github.com/cursor/plugins/tree/main/pstack)（`benchmark-checklist` 原作来源，MIT）
 * **Anthropic 官方技能社区** —— [anthropics/skills](https://github.com/anthropics/skills.git)（`frontend-design`、`pdf`、`docx`）
 * **陈皓（CoolShell）** & **Stack Overflow** —— 技术分享模型与 MRE 提问规范
 
