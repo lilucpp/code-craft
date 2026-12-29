@@ -16,6 +16,7 @@ For a quick ballpark the user asked for, one run is enough. Still check question
 
 ## Before you run anything
 
+- Run [`./scripts/env_check.sh`](./scripts/env_check.sh) first (`uptime`, `nproc`, `objdump`, `strace`, `perf` PMU permissions via `/proc/sys/kernel/perf_event_paranoid`, `valgrind` fallback, optional `libbenchmark-dev`/`hyperfine`/`heaptrack`). Never run interactive `sudo`; if `perf` is blocked by `perf_event_paranoid` or core tools are missing, inform the user with the printed host command and fall back to `valgrind --tool=callgrind` + `strace` + `objdump`.
 - Write down the claim you expect to make, in the words you would ship ("export is 30% faster at p50 on the 60k-row dataset"). The questions test that sentence.
 - Read the measurement script. Note what it times, counts, and ignores.
 - Check the load average with `uptime` and the core count with `nproc`. If the machine is busy, find out what is running. If you cannot stop it, interleave the sides so both see the same noise, and say so in the report.
