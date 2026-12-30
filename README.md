@@ -151,7 +151,7 @@ flowchart TD
 
 | 技能目录 (Skill) | 专注层级 | 理论与工具基石 | 核心能力与保留资产 |
 | :--- | :---: | :--- | :--- |
-| **[`code-design`](./.agents/skills/code-design/)** | **中观**<br/>模块与边界 | Uncle Bob 组件原则 / SOLID / DbC | - Buy-vs-Build 成熟三方库对比、CMake `PUBLIC`/`PRIVATE` 物理边界隔离、DbC/ISP 极简接口<br>- 工具脚本：[`check_include_dag.py`](./.agents/skills/code-design/scripts/check_include_dag.py) 检测 `#include` 环路与越权依赖 |
+| **[`code-design`](./.agents/skills/code-design/)** | **中观**<br/>模块与边界 | Uncle Bob 组件原则 / SOLID / DbC / `pstack/architect` | - Buy-vs-Build 三方库对比、**动手前两套类型/所有权草图比选**（单拥有者/单路径/最小调用面）<br>- CMake `PUBLIC`/`PRIVATE` 物理边界隔离、DbC/ISP 极简接口；[`check_include_dag.py`](./.agents/skills/code-design/scripts/check_include_dag.py) 检测 `#include` 环路与越权依赖 |
 | **[`code-review`](./.agents/skills/code-review/)** | **微观**<br/>代码审查 | Phase 0 静态预检 + 并发/边界审计 | - 自动按 `strict` / `legacy` 档位先跑 `run_check.sh` 与 `check_include_dag.py`<br>- 聚焦静态工具盲区：同锁重入、AB-BA、持锁回调、UAF、`size - 1` 下溢、`EINTR`/短读写与平行轮子 |
 | **[`refactoring`](./.agents/skills/refactoring/)** | **微观**<br/>安全重构 | Martin Fowler《重构》+ Clean-Break | - 先建特征测试网再重构、Two Hats 隔离重构与改功能、Baby Steps 小步验证<br>- 通信/协议下线 **Clean-Break** 准则：彻底清理旧 Schema/参数/僵尸文件，零双轨死代码 |
 | **[`unix-philosophy`](./.agents/skills/unix-philosophy/)** | **宏观**<br/>系统与 CLI | Eric S. Raymond《UNIX编程艺术》 | - 机制与策略分离、配置 5 级覆盖优先级、`--` 选项终结符与标准 CLI 参数约定<br>- `stdout` 仅机器数据 / `stderr` 诊断日志 / 成功缄默、数据驱动分派与透明文本协议 |
@@ -299,7 +299,7 @@ code-craft/
 * **Brendan Gregg** ——《系统性能（Systems Performance）》、**OSTEP** 与 **OSDI '14** 崩溃一致性研究
 * **Markus Winand** & **Bill Karwin** ——《SQL Performance Explained》与《SQL 反模式》
 * **Karl Wiegers & Joy Beatty** ——《软件需求（第 3 版）》与《软件需求精髓》
-* **Lauren Tan (@poteto)** —— *All Code Is Slop*、验证闭环方法论与 [`cursor/plugins/pstack`](https://github.com/cursor/plugins/tree/main/pstack)（`benchmark-checklist` 原作来源，MIT）
+* **Lauren Tan (@poteto)** —— *All Code Is Slop*、验证闭环方法论与 [`cursor/plugins/pstack`](https://github.com/cursor/plugins/tree/main/pstack)（`benchmark-checklist` 与 `architect` 思路来源，MIT）
 * **Anthropic 官方技能社区** —— [anthropics/skills](https://github.com/anthropics/skills.git)（`frontend-design`、`pdf`、`docx`）
 * **陈皓（CoolShell）** & **Stack Overflow** —— 技术分享模型与 MRE 提问规范
 

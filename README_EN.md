@@ -150,7 +150,7 @@ flowchart TD
 
 | Skill Directory | Focus Tier | Sources & Tooling | Key Assets & Capabilities |
 | :--- | :---: | :--- | :--- |
-| **[`code-design`](./.agents/skills/code-design/)** | **Meso**<br/>Module Boundaries | Component Principles / SOLID / DbC | - Buy-vs-Build OSS tradeoffs, CMake `PUBLIC`/`PRIVATE` isolation, thin ISP/DbC contracts<br>- Script: [`check_include_dag.py`](./.agents/skills/code-design/scripts/check_include_dag.py) detects `#include` cycles and unauthorized includes |
+| **[`code-design`](./.agents/skills/code-design/)** | **Meso**<br/>Module Boundaries | Component Principles / SOLID / DbC / `pstack/architect` | - Buy-vs-Build OSS tradeoffs, **pre-code 2-shape sketch** (single state owner, one path, minimal caller surface)<br>- CMake `PUBLIC`/`PRIVATE` isolation, thin ISP/DbC contracts; [`check_include_dag.py`](./.agents/skills/code-design/scripts/check_include_dag.py) detects `#include` cycles and unauthorized includes |
 | **[`code-review`](./.agents/skills/code-review/)** | **Micro**<br/>Code Audit | Phase 0 Pre-Flight + Manual Blind Spots | - Runs `run_check.sh` (`strict` vs `legacy`) and `check_include_dag.py` before manual reading<br>- Audits static-tool blind spots: same-mutex reentrancy, AB-BA, lock-held callbacks, `size - 1` underflow, `EINTR`/short I/O |
 | **[`refactoring`](./.agents/skills/refactoring/)** | **Micro**<br/>Safe Refactoring | Martin Fowler + Clean-Break Protocol | - Characterization tests first, Two Hats separation, Baby Steps verification<br>- Zero dual-track **Clean-Break** cutover removing obsolete schemas, flags, and zombie files |
 | **[`unix-philosophy`](./.agents/skills/unix-philosophy/)** | **Macro**<br/>Systems & CLI | Eric S. Raymond (*TAOUP*) | - Separation of policy/mechanism, 5-tier config precedence, `--` terminator, standard CLI options<br>- `stdout` data-only / `stderr` diagnostics / silent success, data-driven dispatch, transparent text protocols |
@@ -298,7 +298,7 @@ Code-Craft stands upon the shoulders of giants:
 * **Brendan Gregg** — *Systems Performance*, **OSTEP** & **OSDI '14** Crash-Consistency Research
 * **Markus Winand** & **Bill Karwin** — *SQL Performance Explained* & *SQL Antipatterns*
 * **Karl Wiegers & Joy Beatty** — *Software Requirements* (3rd Edition) & *Software Requirements Essentials*
-* **Lauren Tan (@poteto)** — *All Code Is Slop*, Verification-Driven Development & [`cursor/plugins/pstack`](https://github.com/cursor/plugins/tree/main/pstack) (`benchmark-checklist` origin, MIT)
+* **Lauren Tan (@poteto)** — *All Code Is Slop*, Verification-Driven Development & [`cursor/plugins/pstack`](https://github.com/cursor/plugins/tree/main/pstack) (`benchmark-checklist` & `architect` origin, MIT)
 * **Anthropic Agent Skills Community** — [anthropics/skills](https://github.com/anthropics/skills.git) (`frontend-design`, `pdf`, `docx`)
 * **Hao Chen (CoolShell)** & **Stack Overflow** — Technical sharing frameworks & Minimal Reproducible Examples (MRE)
 
