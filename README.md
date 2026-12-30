@@ -1,7 +1,7 @@
 # 🏛️ Code-Craft: AI Agent 软件工程与高阶架构技能库
 *(Software Engineering & Architecture Skills for Autonomous AI Agents)*
 
-> **一句话价值主张**：将计算机科学经典名著与一线工程实践提炼为**“可执行门禁优先、高信噪比按需披露”**的工程防御体系——**1 份轻量常驻底线（`< 1.5 KB`） + 17 门核心工程技能 + 3 门上游工具技能 + 自动化静态/动态验证链**。
+> **一句话价值主张**：将计算机科学经典名著与一线工程实践提炼为**“可执行门禁优先、高信噪比按需披露”**的工程防御体系——**1 份轻量常驻底线（`< 1.5 KB`） + 18 门核心工程技能 + 3 门上游工具技能 + 自动化静态/动态验证链**。
 
 [English Documentation](./README_EN.md) | 简体中文
 
@@ -22,7 +22,7 @@
 
 ## 2. 核心架构拓扑 (Architecture Topology)
 
-本项目采用**“一横十七纵 + 确定性门禁网”**的分层防护体系：
+本项目采用**“一横十八纵 + 确定性门禁网”**的分层防护体系：
 
 ```mermaid
 flowchart LR
@@ -30,7 +30,7 @@ flowchart LR
         R["coding-standards.md<br/>KISS / DAG / Fail-Fast / Why 注释<br/>三条硬门禁 / 实证 Demo / 确认提交"]
     end
 
-    subgraph 专项技能矩阵 ["17 门核心专项技能 (按需触发)"]
+    subgraph 专项技能矩阵 ["18 门核心专项技能 (按需触发)"]
         S1["code-design：Buy-vs-Build + CMake 边界 + check_include_dag.py"]
         S2["code-review：Phase 0 strict/legacy 预检 + 锁拓扑/边界盲区审计"]
         S3["refactoring：特征测试网 + Two Hats + Clean-Break 协议迁移"]
@@ -48,6 +48,7 @@ flowchart LR
         S15["software-requirements：SIBV + BR/UR/FR + Planguage + lint_requirements/calc_priority + RTM"]
         S16["cpp-verification-playbook：T0/T1/T2 分级 + 4-Gate + verify_gate.sh + 独立盲审 Verifier"]
         S17["benchmark-checklist：性能微基准 7 项核验（瓶颈剖析/Release 调优/物理上限/交替复现/防 DCE）"]
+        S18["correct：纠错固化棘轮（git 历史挖坑/单一真相源/强类型/带指引 Lint/规则映射表）"]
     end
 
     R --> S1
@@ -67,13 +68,14 @@ flowchart LR
     R --> S15
     R --> S16
     R --> S17
+    R --> S18
 ```
 
 ---
 
 ## 2.1 现代软件开发全生命周期 (SDLC) 映射指南
 
-下表将 17 门核心技能映射到软件研发六大标准阶段，明确每个阶段唤醒的技能与门禁产出：
+下表将 18 门核心技能映射到软件研发六大标准阶段，明确每个阶段唤醒的技能与门禁产出：
 
 ```mermaid
 flowchart TD
@@ -116,9 +118,11 @@ flowchart TD
         REVIEW ~~~ REFACTOR
     end
 
-    subgraph S6 ["阶段六：工程交付与沟通复盘 (Communication)"]
+    subgraph S6 ["阶段六：工程沟通、复盘与纠错固化 (Communication & Hardening)"]
         direction LR
         COMM["tech-communication<br>• 架构 RFC / 项目 README<br>• 最小可复现 (MRE) / RCA 复盘"]
+        CORRECT["correct<br>• git 历史高频误用归类<br>• 单一真相源 / 类型 / 带指引 Lint 固化"]
+        COMM ~~~ CORRECT
     end
 
     S1 --> S2
@@ -135,7 +139,7 @@ flowchart TD
 | **阶段三：高质量规范实现** | **`effective-cpp`**<br>**`muduo-cpp17`**<br>**`cpp-concurrency`**<br>**`secure-cpp`** | • RAII/Pimpl/Move 语义与 NVI/CRTP/Type Erasure/Attorney-Client/Copy-and-Swap 统一落地<br>• Reactor 线程封闭、`shared_ptr` CoW 陷阱、WeakCallback、`SocketsOps` Mock 与 Linux `fork/signalfd` 红线<br>• 高并发 `jthread`/内存序/无锁结构与 TSAN 验证<br>• 不可信输入整型/边界安全、`openat` 防 TOCTOU 与 OpenSSF 编译加固 | • 符合现代 C++17/20 契约的源码<br>• 低锁竞争并发/网络模块<br>• 抗注入/溢出的安全边界 |
 | **阶段四：测试与交付门禁** | **`cpp-testing`**<br>**`cpp-code-quality`**<br>**`cpp-verification-playbook`**<br>**`benchmark-checklist`** | • 离线优先 CMake 模板、GMock 隔离、RapidCheck/故障注入与 ASan/TSan/Diff 覆盖率（$\ge 80\%$ / $\ge 85\%$）<br>• `run_check.sh` 统一调度 `clang-format`/`clang-tidy`/`cppcheck`/`ast-grep`/`gitleaks`/`lint_repo.py`<br>• T0/T1/T2 复杂度分流、`verify_gate.sh` 总控与独立盲审 Verifier 收敛 Evidence Bundle<br>• 微基准 7 项审查（`perf`/`callgrind`/`strace`、对等调优、防 DCE 消除、A/B 交替复现与 E2E 占比） | • ASan/UBSan/TSan 零缺陷报告<br>• 静态门禁全绿结果<br>• 结构化 Evidence Bundle 与实证基准报告 |
 | **阶段五：审查诊断与重构** | **`code-review`**<br>**`refactoring`** | • Phase 0（`strict`/`legacy` 分级）前置机检 + 同锁重入/AB-BA/短读写/平行轮子等盲区审计<br>• 特征测试网守护 + Two Hats + 协议下线 Clean-Break 四步静态审计 | • 分级缺陷报告 `[Blocker/Major/Minor]`<br>• 行为保持增量重构 Diff |
-| **阶段六：技术沟通与复盘** | **`tech-communication`** | • 酷壳四段式 RFC/技术分享、工业级 README、Stack Overflow MRE 提炼与无指责 5-Whys RCA | • RFC 提案与 README<br>• 事故 RCA 复盘文档 |
+| **阶段六：技术沟通与纠错固化** | **`tech-communication`**<br>**`correct`** | • 酷壳四段式 RFC/技术分享、工业级 README、Stack Overflow MRE 提炼与无指责 5-Whys RCA<br>• 从 git 历史/revert 归类重复踩坑，分级固化为单一真相源/强类型/写明替代方案的 Lint 与历史错例反证 | • RFC 提案与 README<br>• 事故 RCA 复盘文档<br>• 零复发编译/Lint 门禁与规则映射表 |
 
 ---
 
@@ -147,7 +151,7 @@ flowchart TD
   * **领域卸载原则**：函数复杂度、边界检查、物理内存排布与 SQL 细则已由 `.clang-tidy`、`ast-grep` 与对应专项 Skill 按需承担，不常驻污染上下文；
   * **实证与三条硬门禁**：C++17 交付必跑 `run_check.sh --mode=diff`、`check_include_dag.py` 与 `ASan + UBSan (+ TSan)`；遇歧义先写最小 Demo 验证；**严禁私自 `git commit`**。
 
-### 2. 十七门核心专项技能 (`.agents/skills/`)
+### 2. 十八门核心专项技能 (`.agents/skills/`)
 
 | 技能目录 (Skill) | 专注层级 | 理论与工具基石 | 核心能力与保留资产 |
 | :--- | :---: | :--- | :--- |
@@ -168,6 +172,7 @@ flowchart TD
 | **[`software-requirements`](./.agents/skills/software-requirements/)** | **需求工程**<br/>分析与治理 | Karl Wiegers《软件需求》第3版/精髓 | - SIBV、BR/UR/FR、Rules Catalog、`系统应(shall)`、Planguage 量化、RTM 与 CCB 变更分析<br>- 3 份标准模板 + 工具脚本：[`lint_requirements.py`](./.agents/skills/software-requirements/scripts/lint_requirements.py) 与 [`calc_priority.py`](./.agents/skills/software-requirements/scripts/calc_priority.py) |
 | **[`cpp-verification-playbook`](./.agents/skills/cpp-verification-playbook/)** | **流程编排**<br/>总控与盲审 | Poteto 信任金字塔 / 花园除草 | - T0/T1/T2 复杂度分级防过度仪式、4-Gate 交付剧本、[`verifier_dispatch_templates.md`](./.agents/skills/cpp-verification-playbook/references/verifier_dispatch_templates.md)<br>- 单入口总控脚本：[`verify_gate.sh`](./.agents/skills/cpp-verification-playbook/scripts/verify_gate.sh)（串联 DAG + 静态门禁 + ASan CTest + Fail-Closed TSan 压测 + Evidence Bundle） |
 | **[`benchmark-checklist`](./.agents/skills/benchmark-checklist/)** | **性能实证**<br/>基准与压测 | `cursor/plugins/pstack` (`@poteto`, MIT) | - 性能基准报告前 7 项硬审：`strace`/`callgrind`/`perf` 定位真瓶颈、对等 Release 与 `reserve()` 调优<br>- 核查硬件与 Amdahl 上限、统计误差与 `objdump -d`/sink 防 DCE、`>= 5` 轮 A/B 交替并附 E2E 占比 |
+| **[`correct`](./.agents/skills/correct/)** | **防呆演化**<br/>纠错固化 | `cursor/plugins/pstack` (`@poteto`, MIT) | - 梳理 git 历史/revert/review 注释中的高频重复错（>= 2 次），按「单一真相源架构 -> 强类型 -> 写明替代品的 Lint -> 行为测试 -> `Rule \| Enforced by` 规则表」逐级固化<br>- 要求每条新防线在真实历史坏 commit 上验证失败拦下，并清理已可机械强制的旧条文 |
 
 ### 3. 上游外部工具技能 (`.agents/skills/`)
 
@@ -204,6 +209,7 @@ flowchart TD
 | **`software-requirements`** | 梳理 SIBV 问题、愿景范围、用例/BDD、SRS 歧义扫描、Planguage、优先级 | `用 SIBV 梳理需求并按 SRS 模板编写规约，用 Planguage 量化响应时间后运行 lint_requirements.py 和 calc_priority.py 排序。` |
 | **`cpp-verification-playbook`** | C++17 功能/PR 端到端交付、独立 Verifier 盲审、Evidence Bundle、除草 | `按 cpp-verification-playbook 交付这个多模块 PR：先契约测试，再调 verify_gate.sh，最后派独立 Verifier 盲审收敛证据包。` |
 | **`benchmark-checklist`** | 编写/审校微基准、两套实现性能对比、报告加速比、排查虚假优化 | `按 benchmark-checklist 核验这份 C++ 微基准报告：查 -O2 编译与 DCE、核对对称调优与物理上限，用交替复现 + 剖析工具给出真实加速比。` |
+| **`correct`** | 被重复纠错、排查历史 revert/同类误用、把口头规范固化为代码与 Lint | `按 correct 梳理最近 commit 与 revert 中的高频重复误用：先收敛单一真相源或强类型，再补报错写明替代 API 的 lint 并用历史错例验证拦截。` |
 
 - **全仓总控与回归护栏（一键运行）**：
   ```bash
@@ -241,6 +247,7 @@ code-craft/
 │       ├── software-requirements/         # 需求模板 (examples/) 与 lint_requirements.py / calc_priority.py (scripts/)
 │       ├── cpp-verification-playbook/     # 4-Gate 交付剧本、verify_gate.sh 与盲审 Verifier 模板
 │       ├── benchmark-checklist/           # [来自 pstack] 性能基准 7 项实证核验（防 DCE/调优/上限/交替）
+│       ├── correct/                       # [来自 pstack] 历史高频误用归类与架构/类型/Lint 纠错固化闭环
 │       ├── docx/                          # [上游: anthropics/skills] Word 创建与 XML 脚本
 │       ├── frontend-design/               # [上游: anthropics/skills] Web 视觉设计与反模板化指南
 │       └── pdf/                           # [上游: anthropics/skills] PDF 表单解析、填充与验证脚本
@@ -269,7 +276,7 @@ code-craft/
    * *决策*：通过 **Slop-to-Rule 棘轮**把可判定约束下沉为确定性门禁，仅保留不可替代的判断框架、隐蔽陷阱与可编译最小模板，并由 `lint_repo.py --check-budget` 与 `self_test.sh` 持续守门。
 2. **为什么拆分为多技能、但合并 `effective-cpp` 与 `cpp-idioms`？**
    * *权衡*：正交关注点（SQL、需求、安全审计、并发无锁、服务端 Reactor）独立触发可防语义污染（例如避免 `cpp-concurrency` 的手写无锁建议污染 `muduo-cpp17` 的线程封闭模型）；但高度同源的现代 C++ 类设计与设计惯用法拆成两份反而割裂上下文。
-   * *决策*：将 `cpp-idioms` 并入 `effective-cpp`，同时保留 17 个边界清晰的专门技能按需加载。
+   * *决策*：将 `cpp-idioms` 并入 `effective-cpp`，同时保留 18 个边界清晰的专门技能按需加载。
 
 ---
 
@@ -299,7 +306,7 @@ code-craft/
 * **Brendan Gregg** ——《系统性能（Systems Performance）》、**OSTEP** 与 **OSDI '14** 崩溃一致性研究
 * **Markus Winand** & **Bill Karwin** ——《SQL Performance Explained》与《SQL 反模式》
 * **Karl Wiegers & Joy Beatty** ——《软件需求（第 3 版）》与《软件需求精髓》
-* **Lauren Tan (@poteto)** —— *All Code Is Slop*、验证闭环方法论与 [`cursor/plugins/pstack`](https://github.com/cursor/plugins/tree/main/pstack)（`benchmark-checklist` 与 `architect` 思路来源，MIT）
+* **Lauren Tan (@poteto)** —— *All Code Is Slop*、验证闭环方法论与 [`cursor/plugins/pstack`](https://github.com/cursor/plugins/tree/main/pstack)（`benchmark-checklist`、`architect` 与 `correct` 思路来源，MIT）
 * **Anthropic 官方技能社区** —— [anthropics/skills](https://github.com/anthropics/skills.git)（`frontend-design`、`pdf`、`docx`）
 * **陈皓（CoolShell）** & **Stack Overflow** —— 技术分享模型与 MRE 提问规范
 
